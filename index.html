@@ -1687,7 +1687,9 @@ function accSetPw(id){
     { type: "password", placeholder: has ? "当前密码" : "新密码（留空=不设密码）" },
     { type: "password", placeholder: "再输一次确认" }
   ], function(v){
-    var l = accList(), t = accById(id);
+    var l = accList(), t = null;
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) t = l[i];
+    if (!t) { document.getElementById("askErr").textContent = "账户不存在"; return false; }
     var cur = v[0] || "", cf = v[1] || "";
     if (has && pwHash(cur) !== t.pw) { document.getElementById("askErr").textContent = "当前密码不对"; return false; }
     if (cur !== cf) { document.getElementById("askErr").textContent = "两次输入不一致"; return false; }
@@ -2141,7 +2143,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "4.7";
+var CUR_VER = "4.8";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
