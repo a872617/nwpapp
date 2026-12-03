@@ -4308,7 +4308,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "3.5";
+var CUR_VER = "3.6";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
@@ -4379,8 +4379,23 @@ window.__onHotLog = function(t){
 window.__onHotFail = function(n){ try{ toast("更新服务器连不上（已试 " + (n||0) + " 次），稍后重启再试"); }catch(e){} };
 window.__onHotNone = function(v){ try{ toast("页面已是最新 v" + v); }catch(e){} };
 window.__onHot = function(v){
-  try { toast("页面已更新到 v" + v + "，正在刷新…"); } catch(e){}
-  setTimeout(function(){ location.reload(); }, 700);
+  try {
+    var old = document.getElementById("hotDoneMask");
+    if (old) old.parentNode.removeChild(old);
+    var m = document.createElement("div");
+    m.id = "hotDoneMask";
+    m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px";
+    m.innerHTML = '<div style="background:#fff;border-radius:16px;width:100%;max-width:340px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.3)">'
+      + '<div style="padding:22px 20px 6px;text-align:center;font-size:17px;font-weight:700;color:#12233d">应用已更新</div>'
+      + '<div style="padding:8px 20px 20px;text-align:center;font-size:14px;color:#5a6b80;line-height:1.6">已更新到 v' + v + '<br>点击下方按钮加载新版本</div>'
+      + '<div style="border-top:1px solid #e8edf3"><button id="hotDoneBtn" style="width:100%;padding:15px 0;font-size:16px;font-weight:600;color:#e8622c;background:#fff;border:0">确定</button></div>'
+      + '</div>';
+    document.body.appendChild(m);
+    document.getElementById("hotDoneBtn").onclick = function(){
+      m.style.opacity = "0";
+      setTimeout(function(){ location.reload(); }, 120);
+    };
+  } catch(e){ location.reload(); }
 };
 window.__onDbg = function(t){
   var d = document.getElementById("updDbg");
