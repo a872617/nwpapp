@@ -1618,7 +1618,7 @@ function shortRange(a, b) {
 /* 小计行的紧凑文本：同月省略重复月份，跨月保留完整，确保不挤到数值列 */
 /* 优先用大字号占满两行，两行放不下才降字号。cap = 单行可容纳汉字数（列宽 34） */
 function remarkStyle(len, portrait){
-  var caps = portrait ? [[9, 40], [8, 46], [7, 52], [6.5, 56]] : [[9, 20], [7, 52], [6.5, 56]];
+  var caps = [[9, 40], [8, 46], [7, 52], [6.5, 56]];
   for (var i = 0; i < caps.length; i++){ if (len <= caps[i][1]) return (caps[i][0] === 9 ? 16 : (caps[i][0] === 8 ? 17 : (caps[i][0] === 7 ? 18 : 19))); }
   return 19;
 }
@@ -2066,7 +2066,7 @@ function buildXlsx(rep){
         for (var k2 = 0; k2 < dc.length; k2++){ if (dc[k2].c.charAt(0) === "F" || dc[k2].c.charAt(0) === "M"){ var rl = String(dc[k2].v || "").length; if (rl > blockMax) blockMax = rl; } }
         dayRows.push(dc);
       }
-      var rh = 17;
+      var rh = 24;
       dayRows.forEach(function(dr){ addRow(dr, rh); });
 
       var rs = rows.length + 1;
@@ -2116,7 +2116,7 @@ function buildXlsx(rep){
         '<col min="12" max="12" width="8" customWidth="1"/><col min="13" max="13" width="34" customWidth="1"/></cols>') +
     '<sheetData>' + sheetRows + '</sheetData>' + mergeXml + breakXml +
     '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>' +
-    '<pageSetup paperSize="9" orientation="' + (PORT ? "portrait" : "landscape") + '" fitToWidth="1" fitToHeight="0"/>' +
+    '<pageSetup paperSize="9" orientation="' + (PORT ? "portrait" : "landscape") + '" ' + (PORT ? 'fitToWidth="1" fitToHeight="0"' : 'scale="78"') + '/>' +
     '</worksheet>';
 
   var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -3006,7 +3006,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.20";
+var CUR_VER = "5.21";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
