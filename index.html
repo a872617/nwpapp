@@ -2722,10 +2722,15 @@ function curAcc(){
   for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
   return null;
 }
+function accIdOf(name){
+  var h = 5381, t = String(name || "").trim();
+  for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+  return "a" + h.toString(36);
+}
 function K(base){ var id = curAccId(); return id ? base + "__" + id : base; }
 function accInit(){
   if (!accList().length){
-    var id = "a" + Date.now();
+    var id = accIdOf("默认");
     accSaveList([{ id: id, name: "默认" }]);
     localStorage.setItem(CUR_ACC, id);
     var m = localStorage.getItem(KEY), t = localStorage.getItem(TKEY_BASE), sn = localStorage.getItem(SNAP_BASE);
@@ -2734,6 +2739,27 @@ function accInit(){
     if (sn) localStorage.setItem(SNAP_BASE + "__" + id, sn);
   }
   if (!curAcc()) localStorage.setItem(CUR_ACC, accList()[0].id);
+  // 兼容老版本：把时间戳 id 的账户迁到「名字派生 id」，保证换机同名能取回
+  try {
+    var l = accList(), changed = false;
+    for (var i = 0; i < l.length; i++) {
+      if (!/^a\d{12,}$/.test(l[i].id)) continue;
+      var nid = accIdOf(l[i].name || "默认");
+      if (nid === l[i].id) continue;
+      var clash = false;
+      for (var j = 0; j < l.length; j++) if (j !== i && l[j].id === nid) clash = true;
+      if (clash) continue;
+      var bases = [KEY, TKEY_BASE, SNAP_BASE, ACC_TS];
+      for (var q = 0; q < bases.length; q++) {
+        var v = localStorage.getItem(bases[q] + "__" + l[i].id);
+        if (v !== null && localStorage.getItem(bases[q] + "__" + nid) === null) localStorage.setItem(bases[q] + "__" + nid, v);
+      }
+      if (curAccId() === l[i].id) localStorage.setItem(CUR_ACC, nid);
+      l[i].id = nid;
+      changed = true;
+    }
+    if (changed) accSaveList(l);
+  } catch(e){}
 }
 accInit();
 
@@ -4184,7 +4210,8 @@ function accNew(){
   if (!name) { alert("请填写账户名称"); return; }
   var l = accList();
   for (var i = 0; i < l.length; i++) if (l[i].name === name) { alert("名称已存在"); return; }
-  var id = "a" + Date.now();
+  var id = accIdOf(name);
+  for (var k = 0; k < l.length; k++) if (l[k].id === id) { alert("名称已存在"); return; }
   l.push({ id: id, name: name });
   accSaveList(l);
   el.value = "";
@@ -4199,8 +4226,23 @@ function accRename(id){
   if (n === null) return;
   n = n.trim();
   if (!n) return;
+  var oldId = t.id, newId = accIdOf(n);
+  var clash = false;
+  for (var j = 0; j < l.length; j++) if (l[j] !== t && l[j].id === newId) clash = true;
+  if (clash) { alert("已有同名账户"); return; }
+  t.id = newId;
   t.name = n;
   accSaveList(l);
+  if (oldId !== newId) {
+    try {
+      var pairs = [[KEY, KEY], [TKEY_BASE, TKEY_BASE], [SNAP_BASE, SNAP_BASE], [ACC_TS, ACC_TS]];
+      for (var q = 0; q < pairs.length; q++) {
+        var v = localStorage.getItem(pairs[q][0] + "__" + oldId);
+        if (v !== null) { localStorage.setItem(pairs[q][1] + "__" + newId, v); localStorage.removeItem(pairs[q][0] + "__" + oldId); }
+      }
+    } catch(e){}
+    if (curAccId() === oldId) localStorage.setItem(CUR_ACC, newId);
+  }
   refreshAccName();
   renderAccList();
 }
@@ -4477,7 +4519,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "3.9";
+var CUR_VER = "4.1";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
