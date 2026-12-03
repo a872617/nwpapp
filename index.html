@@ -379,13 +379,25 @@ function ensureAdmin(){
     if (ch) { accSaveList(l); accPushNow(); }
   } catch(e){}
 }
-var _accIdxPending = false;
+/* 删除墓碑：{id: 删除时间戳}，用于跨设备同步删除 */
+function delMap(){
+  try { var d = JSON.parse(localStorage.getItem("nwp_acc_del") || "{}"); return (d && typeof d === "object") ? d : {}; }
+  catch(e){ return {}; }
+}
+function saveDelMap(d){ try { localStorage.setItem("nwp_acc_del", JSON.stringify(d)); } catch(e){} }
+function markDeleted(id){
+  var d = delMap(); d[id] = Date.now(); saveDelMap(d);
+}
+var _accIdxPending = false, _idxSynced = false, _idxWantPush = false;
 function accPushIndex(){
   try {
     if (!window.Android || !Android.cloudPut) return;
     if (_accIdxBusy) { _accIdxPending = true; return; }
+    if (!_idxSynced && !_idxWantPush){ _idxWantPush = true; try { Android.cloudGet("__accounts"); } catch(e){} return; }
     _accIdxBusy = true;
-    var list = accList().map(function(a){ return { id: a.id, name: a.name, pw: a.pw || "", pwRaw: a.pwRaw || "", pwTs: a.pwTs || 0, admin: !!a.admin, admTs: a.admTs || 0 }; });
+    var list = accList().map(function(a){ return { id: a.id, name: a.name, pw: a.pw || "", pwRaw: a.pwRaw || "", pwTs: a.pwTs || 0, admin: !!a.admin, admTs: a.admTs || 0, ts: a.ts || 0 }; });
+    var dm = delMap();
+    for (var did in dm){ if (Object.prototype.hasOwnProperty.call(dm, did)) list.push({ id: did, del: 1, delTs: dm[did] }); }
     setTimeout(function(){
       try { Android.cloudPut("__accounts", JSON.stringify({ v: 1, ts: Date.now(), list: list })); } catch(e){}
       _accIdxBusy = false;
@@ -401,35 +413,48 @@ function accMergeIndex(json){
   try {
     var d = JSON.parse(json);
     if (!d || !d.list || !d.list.length) return;
-    var l = accList(), changed = false;
+    var l = accList(), dm = delMap(), changed = false, delChanged = false;
     function find(id){ for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
     for (var j = 0; j < d.list.length; j++){
       var r = d.list[j];
-      if (!r || !r.id || !r.name) continue;
+      if (!r || !r.id) continue;
+      /* 删除墓碑 */
+      if (r.del){
+        var rDel = Number(r.delTs) || 0;
+        if (!dm[r.id] || rDel > dm[r.id]){ dm[r.id] = rDel; delChanged = true; }
+        var gone = find(r.id);
+        if (gone){ l.splice(l.indexOf(gone), 1); changed = true; }
+        continue;
+      }
+      if (!r.name) continue;
+      /* 本地已删除且删除时间晚于对方记录 → 保持删除 */
+      if (dm[r.id] && dm[r.id] >= (Number(r.ts) || 0)) continue;
       var t = find(r.id);
-      if (!t){ l.push({ id: r.id, name: r.name, pw: r.pw || "", pwRaw: r.pwRaw || "", pwTs: r.pwTs || 0, admin: !!r.admin, admTs: r.admTs || 0 }); changed = true; continue; }
-      /* 密码以时间戳更新的为准：云端更新就覆盖本地，本地更新则不回退 */
+      if (!t){
+        l.push({ id: r.id, name: r.name, pw: r.pw || "", pwRaw: r.pwRaw || "", pwTs: r.pwTs || 0,
+                 admin: !!r.admin, admTs: r.admTs || 0, ts: r.ts || 0 });
+        changed = true; continue;
+      }
       var rTs = Number(r.pwTs) || 0, lTs = Number(t.pwTs) || 0;
-      if (rTs > lTs){
-        t.pw = r.pw || "";
-        t.pwRaw = r.pwRaw || "";
-        t.pwTs = rTs;
-        changed = true;
-      }
+      if (rTs > lTs){ t.pw = r.pw || ""; t.pwRaw = r.pwRaw || ""; t.pwTs = rTs; changed = true; }
       var rAts = Number(r.admTs) || 0, lAts = Number(t.admTs) || 0;
-      if (rAts > lAts){
-        t.admin = !!r.admin;
-        t.admTs = rAts;
-        changed = true;
-      }
+      if (rAts > lAts){ t.admin = !!r.admin; t.admTs = rAts; changed = true; }
+      if ((Number(r.ts) || 0) > (Number(t.ts) || 0)){ t.name = r.name; t.ts = Number(r.ts) || 0; changed = true; }
     }
+    if (!l.length) { /* 全被删光时保留一个默认账户 */ }
+    if (delChanged) saveDelMap(dm);
+    if (l.length && !localStorage.getItem(CUR_ACC)) localStorage.setItem(CUR_ACC, l[0].id);
     if (changed) {
       accSaveList(l);
       try { renderAccList(); } catch(e){}
+      try { refreshAccName(); } catch(e){}
       try { if (window.Android && Android.cloudGet) setTimeout(function(){ Android.cloudGet(curAccId()); }, 600); } catch(e){}
     }
+    _idxSynced = true;
+    if (_idxWantPush){ _idxWantPush = false; accPushIndex(); }
   } catch(e){}
 }
+
 function curAccId(){ return localStorage.getItem(CUR_ACC) || ""; }
 function curAcc(){
   var id = curAccId(), l = accList();
@@ -2177,8 +2202,10 @@ function doRename(id, n){
   var clash = false;
   for (var j = 0; j < l.length; j++) if (l[j] !== t && l[j].id === newId) clash = true;
   if (clash) { alert("已有同名账户"); return; }
+  if (oldId !== newId) markDeleted(oldId);
   t.id = newId;
   t.name = n;
+  t.ts = Date.now();
   accSaveList(l);
   accPushNow();
   if (oldId !== newId) {
@@ -2200,6 +2227,7 @@ function accDel(id){
   if (!confirm("删除该账户？本机数据会一起清掉，云端文件保留。")) return;
   var keep = [];
   for (var i = 0; i < l.length; i++) if (l[i].id !== id) keep.push(l[i]);
+  markDeleted(id);
   accSaveList(keep);
   accPushNow();
   try {
@@ -2481,7 +2509,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.6";
+var CUR_VER = "5.7";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
