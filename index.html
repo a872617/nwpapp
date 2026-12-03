@@ -1084,7 +1084,7 @@ function generatePortraitImage(){
       var period = fmtMD(allDates[0]) + "–" + fmtMD(allDates[allDates.length - 1]);
       leftText("机台实作明细", MARGIN, 24, font("700", 20), "#0E1E38");
       leftText("MACHINE OUTPUT REPORT", MARGIN + ctx.measureText("机台实作明细").width + 12, 30, font("400", 9), gray);
-      rightText("第 " + (pIdx + 1) + " / " + pages.length + " 页 ｜ 共 " + rep.calendar.length + " 天", W - MARGIN, 18, font("400", 9.5), mauve);
+      rightText("共 " + rep.calendar.length + " 天", W - MARGIN, 18, font("400", 9.5), mauve);
       rightText("统计周期 " + period + "　实作：颗 ｜ 结料：批", W - MARGIN, 34, font("400", 9.5), mauve);
       hline(MARGIN, W - MARGIN, 52, rule);
 
@@ -1247,7 +1247,7 @@ function generateImage(){
       var period = fmtMD(allDates[0]) + "–" + fmtMD(allDates[allDates.length - 1]);
       leftText("机台实作明细", MARGIN, 20, font("700", 17), "#0E1E38");
       leftText("MACHINE OUTPUT REPORT", MARGIN + ctx.measureText("机台实作明细").width + 12, 26, font("400", 8.5), gray);
-      rightText("第 " + (pIdx + 1) + " / " + pages.length + " 页 ｜ 共 " + rep.calendar.length + " 天", W - MARGIN, 16, font("400", 9), mauve);
+      rightText("共 " + rep.calendar.length + " 天 ｜ 白班 / 夜班", W - MARGIN, 16, font("400", 9), mauve);
       rightText("统计周期 " + period + "　实作：颗 ｜ 结料：批", W - MARGIN, 33, font("400", 9), mauve);
       hline(MARGIN, W - MARGIN, 50, rule, 2 / dpr);
 
@@ -1566,7 +1566,7 @@ function buildReportHTMLPortrait(rep){
 
   pages.forEach(function(pg, pi){
     h += '<div class="rep-port-page">';
-    h += '<div class="rep-port-mark">第 ' + (pi + 1) + ' / ' + pages.length + ' 页</div>';
+    /* 页脚不再显示页码 */
     pg.forEach(function(item){
       var map = dayMap[item.name], block = item.block;
       var range = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + " – " + fmtMD(block[block.length - 1]);
@@ -1675,7 +1675,7 @@ function downloadPortraitTable(rep){
     xml += '<Row ss:Height="26"><Cell ss:MergeAcross="2" ss:StyleID="t"><Data ss:Type="String">机台实作明细</Data></Cell>' +
       '<Cell ss:MergeAcross="2" ss:StyleID="en"><Data ss:Type="String">MACHINE OUTPUT REPORT</Data></Cell></Row>'; rowNo++;
     xml += '<Row ss:Height="16"><Cell ss:MergeAcross="5" ss:StyleID="m"><Data ss:Type="String">' +
-      xe("第 " + (pi + 1) + " / " + pages.length + " 页 ｜ 统计周期 " + period + " ｜ 共 " + calendar.length + " 天") + '</Data></Cell></Row>'; rowNo++;
+      xe("统计周期 " + period + " ｜ 共 " + calendar.length + " 天") + '</Data></Cell></Row>'; rowNo++;
     xml += '<Row ss:Height="5"><Cell ss:MergeAcross="5" ss:StyleID="ln"/></Row>'; rowNo++;
 
     pg.forEach(function(item, gi){
@@ -1831,7 +1831,7 @@ function downloadTableReport(){
     xml += '<Row ss:Height="26">' +
       '<Cell ss:MergeAcross="2" ss:StyleID="t"><Data ss:Type="String">机台实作明细</Data></Cell>' +
       '<Cell ss:MergeAcross="2" ss:StyleID="en"><Data ss:Type="String">MACHINE OUTPUT REPORT</Data></Cell>' +
-      '<Cell ss:MergeAcross="6" ss:StyleID="m"><Data ss:Type="String">' + xe("第 " + (pi + 1) + " / " + pages.length + " 页 ｜ 共 " + calendar.length + " 天") + '</Data></Cell>' +
+      '<Cell ss:MergeAcross="6" ss:StyleID="m"><Data ss:Type="String">' + xe("共 " + calendar.length + " 天 ｜ 白班 / 夜班") + '</Data></Cell>' +
       '</Row>'; rowNo++;
     xml += '<Row ss:Height="16">' +
       '<Cell ss:MergeAcross="5" ss:StyleID="m"/>' +
@@ -3006,7 +3006,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.18";
+var CUR_VER = "5.19";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
