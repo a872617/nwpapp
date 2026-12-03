@@ -4027,8 +4027,10 @@ function clearAll(){
   if (!arr.length) return;
   if (!confirm("确定清空全部记录？共 " + arr.length + " 条，会全部移入回收箱（30 天内可恢复）。")) return;
   trashPut(arr);
-  localStorage.removeItem(KEY);
-  localStorage.removeItem("ji_tai_zhang_v2");
+  try { localStorage.removeItem(K(KEY)); } catch(e){}
+  try { localStorage.removeItem(KEY); } catch(e){}
+  try { localStorage.removeItem("ji_tai_zhang_v2"); } catch(e){}
+  cloudQueue();
   render();
   renderGroups();
   if (typeof renderReportPanel === "function") renderReportPanel();
@@ -4475,7 +4477,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "3.8";
+var CUR_VER = "3.9";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
