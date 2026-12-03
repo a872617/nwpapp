@@ -2540,7 +2540,9 @@ var qrcode = function() {
         <div class="more-body">
           <label>备份名（选填）</label>
           <input id="backupName" type="text" placeholder="例如：12月2日交接前">
-          <button class="btn sec" onclick="createBackup()">备份记录</button>
+          <button class="btn sec" onclick="openAcc()">当前账户：<span id="accNameTxt">默认</span></button>
+<div id="accStatus" style="text-align:center;font-size:11px;color:#8a99ab;margin:-4px 0 10px">未同步</div>
+<button class="btn sec" onclick="createBackup()">备份记录</button>
           <button class="btn sec" onclick="openShareQR()">生成互通二维码</button>
           <button class="btn sec" onclick="openShareImport()">扫码 / 粘贴互通码</button>
           <label>恢复选择</label>
@@ -2703,11 +2705,90 @@ var qrcode = function() {
   </div>
 </div>
 
+<div id="accStatusHolder"></div>
 <script>
 var KEY = "ji_tai_zhang_v3";
 
+/* ===== 账户（多人各自独立数据） ===== */
+var ACC_KEY = "nwp_accs", CUR_ACC = "nwp_cur", ACC_TS = "nwp_ts";
+var TKEY_BASE = "ji_tai_zhang_trash_v1", SNAP_BASE = "ji_tai_zhang_snapshots";
+function accList(){
+  try { var a = JSON.parse(localStorage.getItem(ACC_KEY) || "[]"); return Object.prototype.toString.call(a) === "[object Array]" ? a : []; }
+  catch(e){ return []; }
+}
+function accSaveList(a){ try { localStorage.setItem(ACC_KEY, JSON.stringify(a)); } catch(e){} }
+function curAccId(){ return localStorage.getItem(CUR_ACC) || ""; }
+function curAcc(){
+  var id = curAccId(), l = accList();
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
+  return null;
+}
+function K(base){ var id = curAccId(); return id ? base + "__" + id : base; }
+function accInit(){
+  if (!accList().length){
+    var id = "a" + Date.now();
+    accSaveList([{ id: id, name: "默认" }]);
+    localStorage.setItem(CUR_ACC, id);
+    var m = localStorage.getItem(KEY), t = localStorage.getItem(TKEY_BASE), sn = localStorage.getItem(SNAP_BASE);
+    if (m) localStorage.setItem(KEY + "__" + id, m);
+    if (t) localStorage.setItem(TKEY_BASE + "__" + id, t);
+    if (sn) localStorage.setItem(SNAP_BASE + "__" + id, sn);
+  }
+  if (!curAcc()) localStorage.setItem(CUR_ACC, accList()[0].id);
+}
+accInit();
+
+/* ===== 云端同步（GitHub 仓库） ===== */
+var cloudTimer = null;
+function cloudQueue(){
+  try {
+    if (!window.Android || !Android.cloudPut) return;
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(function(){
+      try { Android.cloudPut(curAccId(), cloudPayload()); } catch(e){}
+    }, 900);
+  } catch(e){}
+}
+function cloudPayload(){
+  var ts = Date.now();
+  localStorage.setItem(K(ACC_TS), String(ts));
+  return JSON.stringify({ v: 1, ts: ts, acc: curAccId(), name: (curAcc() || {}).name || "", main: load(), trash: loadTrash(), snaps: loadSnaps() });
+}
+function cloudPull(silent){
+  try { if (window.Android && Android.cloudGet && curAccId()) Android.cloudGet(curAccId()); } catch(e){}
+}
+window.__onCloudPut = function(id, ok, msg){
+  try {
+    if (id !== curAccId()) return;
+    if (ok) { setAccStatus("已同步 " + new Date().toTimeString().slice(0,5)); }
+    else { setAccStatus("同步失败：" + (msg || "网络异常")); }
+  } catch(e){}
+};
+window.__onCloudGet = function(id, json, msg){
+  try {
+    if (id !== curAccId()) return;
+    if (!json) { setAccStatus("云端暂无数据"); return; }
+    var d = JSON.parse(json);
+    if (!d || d.acc !== id) return;
+    var localTs = Number(localStorage.getItem(K(ACC_TS)) || 0);
+    if ((Number(d.ts) || 0) > localTs) {
+      localStorage.setItem(K(KEY), JSON.stringify(d.main || []));
+      localStorage.setItem(K(TKEY), JSON.stringify(d.trash || []));
+      if (d.snaps) localStorage.setItem(K(SNAP_KEY), JSON.stringify(d.snaps));
+      localStorage.setItem(K(ACC_TS), String(d.ts));
+      render();
+      toast("已载入云端数据（" + (d.name || "账户") + "）");
+    }
+    setAccStatus("云端已是最新");
+  } catch(e){}
+};
+function setAccStatus(t){
+  try { var el = document.getElementById("accStatus"); if (el) el.textContent = t; } catch(e){}
+}
+
+
 function load(){
-  var raw = localStorage.getItem(KEY);
+  var raw = localStorage.getItem(K(KEY));
   if (raw) { try { return JSON.parse(raw); } catch(e){ return []; } }
   /* 兼容旧版：把 A/B + 编号 合并成一个机台字段后迁移 */
   var old = null;
@@ -2719,7 +2800,7 @@ function load(){
   if (arr.length) save(arr);
   return arr;
 }
-function save(a){ localStorage.setItem(KEY, JSON.stringify(a)); }
+function save(a){ localStorage.setItem(K(KEY), JSON.stringify(a)); cloudQueue(); }
 
 var editingId = null;
 
@@ -3960,11 +4041,11 @@ var TKEY = "ji_tai_zhang_trash_v1";
 var TRASH_KEEP_DAYS = 30;
 function loadTrash(){
   try {
-    var a = JSON.parse(localStorage.getItem(TKEY) || "[]");
+    var a = JSON.parse(localStorage.getItem(K(TKEY)) || "[]");
     return Object.prototype.toString.call(a) === "[object Array]" ? a : [];
   } catch(e){ return []; }
 }
-function saveTrash(a){ try { localStorage.setItem(TKEY, JSON.stringify(a)); } catch(e){} }
+function saveTrash(a){ try { localStorage.setItem(K(TKEY), JSON.stringify(a)); } catch(e){} cloudQueue(); }
 function purgeTrash(){
   var t = loadTrash(), now = Date.now(), keep = [];
   for (var i = 0; i < t.length; i++){
@@ -4045,14 +4126,100 @@ function clearTrash(){
 var SNAP_KEY = "ji_tai_zhang_snapshots";
 
 function loadSnaps(){
-  try { return JSON.parse(localStorage.getItem(SNAP_KEY) || "[]"); } catch(e){ return []; }
+  try { return JSON.parse(localStorage.getItem(K(SNAP_KEY)) || "[]"); } catch(e){ return []; }
 }
-function saveSnaps(s){ localStorage.setItem(SNAP_KEY, JSON.stringify(s)); }
+function saveSnaps(s){ localStorage.setItem(K(SNAP_KEY), JSON.stringify(s)); cloudQueue(); }
 
 function fmtTime(ts){
   var d = new Date(ts);
   function p(x){ return String(x).padStart(2,"0"); }
   return d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+
+
+/* ===== 账户界面 ===== */
+function refreshAccName(){
+  try {
+    var a = curAcc();
+    var el = document.getElementById("accNameTxt");
+    if (el) el.textContent = a ? a.name : "默认";
+  } catch(e){}
+}
+function openAcc(){
+  renderAccList();
+  document.getElementById("accModal").style.display = "block";
+}
+function closeAcc(){ document.getElementById("accModal").style.display = "none"; }
+function renderAccList(){
+  var box = document.getElementById("accListBox");
+  if (!box) return;
+  var l = accList(), cur = curAccId(), h = "";
+  for (var i = 0; i < l.length; i++){
+    var on = l[i].id === cur;
+    h += '<div style="display:flex;align-items:center;gap:8px;border:1px solid ' + (on ? "#e8622c" : "#e2e8f0") + ';background:' + (on ? "#fff6f1" : "#fff") + ';border-radius:10px;padding:10px 12px">'
+      + '<div style="flex:1;min-width:0;font-size:14px;color:#12233d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (l[i].name || "未命名") + (on ? ' <span style="font-size:11px;color:#e8622c">当前</span>' : '') + '</div>'
+      + (on ? '' : '<button onclick="accSwitch(\'' + l[i].id + '\')" style="border:0;background:#12233d;color:#fff;border-radius:7px;padding:6px 10px;font-size:12px">切换</button>')
+      + '<button onclick="accRename(\'' + l[i].id + '\')" style="border:0;background:#f1f4f8;color:#5a6b80;border-radius:7px;padding:6px 10px;font-size:12px">改名</button>'
+      + (l.length > 1 ? '<button onclick="accDel(\'' + l[i].id + '\')" style="border:0;background:#fdecec;color:#d9534f;border-radius:7px;padding:6px 10px;font-size:12px">删除</button>' : '')
+      + '</div>';
+  }
+  box.innerHTML = h;
+}
+function accSwitch(id){
+  if (id === curAccId()) { closeAcc(); return; }
+  localStorage.setItem(CUR_ACC, id);
+  refreshAccName();
+  renderAccList();
+  render();
+  toast("已切换到 " + ((curAcc() || {}).name || ""));
+  setAccStatus("正在从云端同步…");
+  cloudPull();
+  closeAcc();
+}
+function accNew(){
+  var el = document.getElementById("accNewName");
+  var name = (el.value || "").trim();
+  if (!name) { alert("请填写账户名称"); return; }
+  var l = accList();
+  for (var i = 0; i < l.length; i++) if (l[i].name === name) { alert("名称已存在"); return; }
+  var id = "a" + Date.now();
+  l.push({ id: id, name: name });
+  accSaveList(l);
+  el.value = "";
+  accSwitch(id);
+  toast("已新增账户并切换");
+}
+function accRename(id){
+  var l = accList(), t = null;
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) t = l[i];
+  if (!t) return;
+  var n = prompt("新的账户名称", t.name);
+  if (n === null) return;
+  n = n.trim();
+  if (!n) return;
+  t.name = n;
+  accSaveList(l);
+  refreshAccName();
+  renderAccList();
+}
+function accDel(id){
+  var l = accList();
+  if (l.length <= 1) { alert("至少保留一个账户"); return; }
+  if (!confirm("删除该账户？本机数据会一起清掉，云端文件保留。")) return;
+  var keep = [];
+  for (var i = 0; i < l.length; i++) if (l[i].id !== id) keep.push(l[i]);
+  accSaveList(keep);
+  try {
+    localStorage.removeItem(KEY + "__" + id);
+    localStorage.removeItem(TKEY_BASE + "__" + id);
+    localStorage.removeItem(SNAP_BASE + "__" + id);
+    localStorage.removeItem(ACC_TS + "__" + id);
+  } catch(e){}
+  if (curAccId() === id) localStorage.setItem(CUR_ACC, keep[0].id);
+  refreshAccName();
+  renderAccList();
+  render();
+  toast("已删除账户");
 }
 
 function toast(msg){
@@ -4455,11 +4622,29 @@ function doUpdate(){
   renderBackupSelect();
   var ub = document.getElementById("updBtn");
   if (ub) ub.textContent = "检查更新（当前 " + CUR_VER + "）";
+  try { refreshAccName(); } catch(e){}
+  setTimeout(function(){ try { cloudPull(); } catch(e){} }, 1600);
   try { if (window.Android && Android.checkHot) setTimeout(function(){ Android.checkHot(); }, 1200); } catch(e){}
 
 })();
 </script>
 <script src="bridge.js"></script>
+
+<div id="accModal" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:130;padding:16px;overflow:auto">
+  <div style="background:#fff;border-radius:14px;max-width:520px;margin:40px auto;padding:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div style="font-size:16px;font-weight:700;color:#12233d">账户</div>
+      <button onclick="closeAcc()" style="border:0;background:#f1f4f8;color:#5a6b80;border-radius:8px;padding:6px 12px;font-size:13px">关闭</button>
+    </div>
+    <div id="accListBox" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px"></div>
+    <div style="display:flex;gap:8px">
+      <input id="accNewName" placeholder="新账户名称，如 张三" style="flex:1;min-width:0;padding:10px;border:1px solid #d5dde8;border-radius:8px;font-size:14px">
+      <button onclick="accNew()" style="flex:none;border:0;background:#e8622c;color:#fff;border-radius:8px;padding:0 16px;font-size:14px;font-weight:600">新增</button>
+    </div>
+    <div style="margin-top:8px;font-size:11px;color:#8a99ab;line-height:1.6">每个账户的数据各自独立，改动后自动同步到云端仓库。换手机装上 App 选同一账户即可取回数据。</div>
+  </div>
+</div>
+
 </body>
 </html>
 
