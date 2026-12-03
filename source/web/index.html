@@ -101,6 +101,7 @@ textarea{min-height:58px;resize:vertical}
 .report .subtotal{background:var(--total);font-weight:700;color:var(--main)}
 .report .rep-group{margin-bottom:16px}
 .report.port{width:794px;padding:26px 30px}
+.report td.l{white-space:normal;word-break:break-all;line-height:1.25}
 .report .rep-port-page{border-bottom:1px dashed #B9C7DA;padding-bottom:10px;margin-bottom:14px}
 .report .rep-port-page:last-child{border-bottom:0}
 .report .rep-port-mark{font-size:11px;color:#8FA3BF;text-align:right;margin-bottom:6px}
@@ -989,6 +990,43 @@ function buildReport(){
   return { arr: arr, allDates: allDates, calendar: calendar, groups: groups, dayMap: dayMap };
 }
 
+
+/* ===== 备注排版：最多 N 行，字号自适应，超出省略 ===== */
+function fitRemarkLines(ctx, text, maxW, sizes, maxLines){
+  function wrap(txt, sz){
+    ctx.font = "400 " + sz + "px 'PingFang SC','Microsoft YaHei',sans-serif";
+    var out = [], cur = "";
+    for (var i = 0; i < txt.length; i++){
+      var ch = txt.charAt(i);
+      if (ch === "\n"){ out.push(cur); cur = ""; continue; }
+      if (cur && ctx.measureText(cur + ch).width > maxW){ out.push(cur); cur = ch; }
+      else cur += ch;
+    }
+    if (cur) out.push(cur);
+    return out.length ? out : [""];
+  }
+  var lines = null, size = sizes[sizes.length - 1];
+  for (var si = 0; si < sizes.length; si++){
+    var ls = wrap(text, sizes[si]);
+    if (ls.length <= maxLines) return { lines: ls, size: sizes[si] };
+    lines = ls; size = sizes[si];
+  }
+  var keep = lines.slice(0, maxLines);
+  var last = keep[maxLines - 1] || "";
+  while (last.length > 1 && ctx.measureText(last + "…").width > maxW) last = last.slice(0, -1);
+  keep[maxLines - 1] = last + "…";
+  return { lines: keep, size: size };
+}
+function drawRemark(ctx, text, x, yCenter, maxW, sizes, maxLines, color){
+  if (!text) return;
+  var r = fitRemarkLines(ctx, String(text), maxW, sizes, maxLines);
+  var lh = r.size * 1.25, n = r.lines.length;
+  ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillStyle = color;
+  ctx.font = "400 " + r.size + "px 'PingFang SC','Microsoft YaHei',sans-serif";
+  var y0 = yCenter - (n - 1) * lh / 2;
+  for (var i = 0; i < n; i++) ctx.fillText(r.lines[i], x, y0 + i * lh);
+}
+
 function generatePortraitImage(){
   try {
     var arr = load();
@@ -1079,7 +1117,7 @@ function generatePortraitImage(){
           centerText(r ? cleanMachine(r.machine) : "", (xs[2] + xs[3]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
           centerText(r ? numFmt(r.real) : "", (xs[3] + xs[4]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
           centerText(r ? numFmt(r.piece) : "", (xs[4] + xs[5]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
-          leftText(r ? String(r.remark || "") : "", xs[5] + 6, y + ROW_H / 2 + 0.5, font("400", 10), mauve);
+          drawRemark(ctx, r ? String(r.remark || "") : "", xs[5] + 5, y + ROW_H / 2 + 0.5, (MARGIN + TW - 4) - (xs[5] + 5), [8.5, 8, 7.5], 2, mauve);
           hline(MARGIN, MARGIN + TW, y + ROW_H, grid);
           y += ROW_H;
         }
@@ -1251,6 +1289,7 @@ function generateImage(){
             var real = r ? numFmt(r.real) : "";
             var piece = r ? numFmt(r.piece) : "";
             var remark = r ? String(r.remark || "") : "";
+            var rmx0 = xs[5] + 5, rmx1 = bx + COL_W - 4;
 
             var band = r ? (r.shift || "A") : "";
             centerText(date ? fmtMD(date) : "", (xs[0] + xs[1]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
@@ -1258,7 +1297,7 @@ function generateImage(){
             centerText(machine, (xs[2] + xs[3]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
             centerText(real, (xs[3] + xs[4]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
             centerText(piece, (xs[4] + xs[5]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
-            leftText(remark, xs[5] + 5, y + ROW_H / 2 + 0.5, font("400", 8.5), mauve);
+            drawRemark(ctx, remark, rmx0, y + ROW_H / 2 + 0.5, rmx1 - rmx0, [10, 9, 8, 7.5], 1, mauve);
 
             hline(bx, bx + COL_W, y + ROW_H, grid);
             y += ROW_H;
@@ -1587,9 +1626,117 @@ function subSumShort(block) {
 }
 function xe(v){ return String(v == null ? "" : v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
+
+/* ===== 竖版 A4：单列 · 白4/夜4 交替 · 每页 4 组 ===== */
+function downloadPortraitTable(rep){
+  var groups = rep.groups, dayMap = rep.dayMap, calendar = rep.calendar;
+  var period = fmtMD(rep.allDates[0]) + "–" + fmtMD(rep.allDates[rep.allDates.length - 1]);
+  var seq = [];
+  groups.forEach(function(b){ seq.push({ name: "白班", block: b }); seq.push({ name: "夜班", block: b }); });
+  var pages = [], PG = 4;
+  for (var i = 0; i < seq.length; i += PG) pages.push(seq.slice(i, i + PG));
+
+  var BORD = '<Borders>' +
+    '<Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D3DEEB"/>' +
+    '<Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D3DEEB"/>' +
+    '<Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D3DEEB"/>' +
+    '</Borders>';
+  var BORD4 = '<Borders>' +
+    '<Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D3DEEB"/>' +
+    '<Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D3DEEB"/>' +
+    '<Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D3DEEB"/>' +
+    '<Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D3DEEB"/>' +
+    '</Borders>';
+
+  var xml = '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<?mso-application progid="Excel.Sheet"?>' +
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
+    '<Styles>' +
+    '<Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="10"/></Style>' +
+    '<Style ss:ID="t"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="16" ss:Bold="1" ss:Color="#0E1E38"/></Style>' +
+    '<Style ss:ID="en"><Alignment ss:Horizontal="Left" ss:Vertical="Bottom"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Color="#7C8DA6"/></Style>' +
+    '<Style ss:ID="m"><Alignment ss:Horizontal="Right" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Color="#46556E"/></Style>' +
+    '<Style ss:ID="ln"><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#8FA3BF"/></Borders></Style>' +
+    '<Style ss:ID="g"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Bold="1" ss:Color="#13325C"/><Interior ss:Color="#EDF2FA" ss:Pattern="Solid"/>' + BORD4 + '</Style>' +
+    '<Style ss:ID="h"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="10" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#13325C" ss:Pattern="Solid"/></Style>' +
+    '<Style ss:ID="c"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="10"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
+    '<Style ss:ID="l"><Alignment ss:Horizontal="Left" ss:Vertical="Center" ss:WrapText="1"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Color="#46556E"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
+    '<Style ss:ID="s"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Bold="1" ss:Color="#13325C"/><Interior ss:Color="#DDE7F4" ss:Pattern="Solid"/>' + BORD4 + '</Style>' +
+    '<Style ss:ID="sc"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Bold="1" ss:Color="#13325C"/><Interior ss:Color="#DDE7F4" ss:Pattern="Solid"/>' + BORD + '</Style>' +
+    '</Styles>';
+
+  xml += '<Worksheet ss:Name="机台实作明细"><Table ss:ExpandedColumnCount="6" x:FullColumns="1" ss:DefaultRowHeight="16">' +
+    '<Column ss:Width="62"/><Column ss:Width="42"/><Column ss:Width="54"/><Column ss:Width="88"/><Column ss:Width="64"/><Column ss:Width="186"/>';
+
+  var rowNo = 0, breaks = [];
+  pages.forEach(function(pg, pi){
+    xml += '<Row ss:Height="26"><Cell ss:MergeAcross="2" ss:StyleID="t"><Data ss:Type="String">机台实作明细</Data></Cell>' +
+      '<Cell ss:MergeAcross="2" ss:StyleID="en"><Data ss:Type="String">MACHINE OUTPUT REPORT</Data></Cell></Row>'; rowNo++;
+    xml += '<Row ss:Height="16"><Cell ss:MergeAcross="5" ss:StyleID="m"><Data ss:Type="String">' +
+      xe("第 " + (pi + 1) + " / " + pages.length + " 页 ｜ 统计周期 " + period + " ｜ 共 " + calendar.length + " 天") + '</Data></Cell></Row>'; rowNo++;
+    xml += '<Row ss:Height="5"><Cell ss:MergeAcross="5" ss:StyleID="ln"/></Row>'; rowNo++;
+
+    pg.forEach(function(item, gi){
+      var map = dayMap[item.name] || {}, block = item.block;
+      var range = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + " – " + fmtMD(block[block.length - 1]);
+      xml += '<Row ss:Height="18"><Cell ss:MergeAcross="5" ss:StyleID="g"><Data ss:Type="String">' +
+        xe(range + " ｜ " + item.name + " 4 天") + '</Data></Cell></Row>'; rowNo++;
+
+      var hd = "";
+      ["日期", "班别", "机台", "实作", "结料批数", "备注"].forEach(function(t){ hd += '<Cell ss:StyleID="h"><Data ss:Type="String">' + t + '</Data></Cell>'; });
+      xml += '<Row ss:Height="20">' + hd + '</Row>'; rowNo++;
+
+      var sR = 0, sP = 0;
+      for (var di = 0; di < 4; di++){
+        var date = block[di] || null;
+        var r = date ? map[date] : null;
+        if (r){ sR += Number(r.real) || 0; sP += Number(r.piece) || 0; }
+        var row = '<Cell ss:StyleID="c"><Data ss:Type="String">' + (date ? fmtMD(date) : "") + '</Data></Cell>'
+          + '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(r ? (r.shift || "A") : "") + '</Data></Cell>'
+          + '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(r ? cleanMachine(r.machine) : "") + '</Data></Cell>'
+          + (r ? '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(numFmt(r.real)) + '</Data></Cell>' : '<Cell ss:StyleID="c"/>')
+          + (r ? '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(numFmt(r.piece)) + '</Data></Cell>' : '<Cell ss:StyleID="c"/>')
+          + '<Cell ss:StyleID="l"><Data ss:Type="String">' + xe(r ? (r.remark || "") : "") + '</Data></Cell>';
+        xml += '<Row ss:Height="30">' + row + '</Row>'; rowNo++;
+      }
+
+      xml += '<Row ss:Height="20">' +
+        '<Cell ss:MergeAcross="2" ss:StyleID="s"><Data ss:Type="String">' + xe(subSumText(block)) + '</Data></Cell>' +
+        '<Cell ss:StyleID="sc"><Data ss:Type="String">' + xe(numFmt(sR)) + '</Data></Cell>' +
+        '<Cell ss:StyleID="sc"><Data ss:Type="String">' + xe(numFmt(sP)) + '</Data></Cell>' +
+        '<Cell ss:StyleID="s"/></Row>'; rowNo++;
+      if (gi < pg.length - 1){ xml += '<Row ss:Height="12"/>'; rowNo++; }
+    });
+
+    if (pi < pages.length - 1) breaks.push(rowNo);
+  });
+
+  xml += '</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><DoNotDisplayGridlines/>';
+  if (breaks.length){
+    xml += '<PageBreaks><RowBreaks>';
+    breaks.forEach(function(b){ xml += '<RowBreak><Row>' + b + '</Row></RowBreak>'; });
+    xml += '</RowBreaks></PageBreaks>';
+  }
+  xml += '<PageSetup><Layout x:Orientation="Portrait" x:CenterHorizontal="1"/><PageMargins x:Bottom="0.5" x:Left="0.5" x:Right="0.4" x:Top="0.5" x:Header="0" x:Footer="0"/></PageSetup>' +
+    '<FitToPage/><Print><ValidPrinterInfo/><PaperSizeIndex>9</PaperSizeIndex><Scale>100</Scale><FitWidth>1</FitWidth><FitHeight>0</FitHeight><PaperSizeName>A4</PaperSizeName></Print>' +
+    '</WorksheetOptions></Worksheet></Workbook>';
+
+  var blob = new Blob([xml], { type: "application/vnd.ms-excel;charset=utf-8" });
+  var url = URL.createObjectURL(blob);
+  var n = new Date();
+  function pp(x){ return String(x).padStart(2, "0"); }
+  var fname = "机台实作明细_竖版_" + n.getFullYear() + pp(n.getMonth()+1) + pp(n.getDate()) + "_" + pp(n.getHours()) + pp(n.getMinutes()) + ".xls";
+  var a = document.createElement("a");
+  a.href = url; a.download = fname;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 30000);
+  toast("已导出 " + fname + "（竖版 A4，共 " + pages.length + " 页）");
+}
+
 function downloadTableReport(){
   var rep = buildReport();
   if (!rep.arr.length) { alert("没有数据可生成表格"); return; }
+  if (REP_MODE === "port") { downloadPortraitTable(rep); return; }
   var groups = rep.groups, dayMap = rep.dayMap, allDates = rep.allDates, calendar = rep.calendar;
   var pages = [];
   for (var i = 0; i < groups.length; i += PAGE_GROUPS) pages.push(groups.slice(i, i + PAGE_GROUPS));
@@ -2784,7 +2931,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.13";
+var CUR_VER = "5.14";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
