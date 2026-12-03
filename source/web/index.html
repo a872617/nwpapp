@@ -2037,9 +2037,9 @@ function buildXlsx(rep){
 
   var pages = [], PGX = 4;   /* 横版 A4 一页 4 组（16 天） */
   var gPage = Math.min(PGX, rep.groups.length) || 1;
-  var ROW_MAX = Math.min(28, Math.floor((537 - 50 - gPage * 41) / (gPage * 4)));
+  var ROW_MAX = Math.min(28, Math.floor((537 - 36 - gPage * 38) / (gPage * 4)));
   if (ROW_MAX < 16) ROW_MAX = 16;
-  var ROW_PT = ROW_MAX >= 24 ? 9 : (ROW_MAX >= 20 ? 8 : 7);
+  var ROW_PT = ROW_MAX >= 21 ? 9 : (ROW_MAX >= 19 ? 8 : 7);
   for (var pi = 0; pi < rep.groups.length; pi += PGX) pages.push(rep.groups.slice(pi, pi + PGX));
   var HD = ["日期", "班别", "机台", "实作", "结料批数", "备注"];
 
@@ -2053,7 +2053,7 @@ function buildXlsx(rep){
       var hc = [];
       LC.forEach(function(L, i){ hc.push(cell(L, HD[i], "s", 8)); });
       RC.forEach(function(R, i){ hc.push(cell(R, HD[i], "s", 8)); });
-      addRow(hc, 13);
+      addRow(hc, 12);
 
       var sums = { "白班": { r: 0, p: 0 }, "夜班": { r: 0, p: 0 } };
       var dayRows = [], blockMax = 0;
@@ -2083,9 +2083,9 @@ function buildXlsx(rep){
       addRow([
         cell("A", st, "s", 12), cell("D", sums["白班"].r, "n", 15), cell("E", sums["白班"].p, "n", 15), cell("F", "", "s", 12),
         cell("H", st, "s", 12), cell("K", sums["夜班"].r, "n", 15), cell("L", sums["夜班"].p, "n", 15), cell("M", "", "s", 12)
-      ], 13);
+      ], 12);
 
-      if (gi < pg.length - 1) addRow([], 3);
+      if (gi < pg.length - 1) addRow([], 2);
     });
     if (pgi < pages.length - 1) breaks.push(rows.length);
   });
@@ -2130,7 +2130,7 @@ function buildXlsx(rep){
   var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
     '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>' +
-    '<fonts count="11">' +
+    '<fonts count="12">' +
     '<font><sz val="10"/><name val="微软雅黑"/></font>' +
     '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="微软雅黑"/></font>' +
     '<font><sz val="9"/><color rgb="FF46556E"/><name val="微软雅黑"/></font>' +
@@ -2142,6 +2142,7 @@ function buildXlsx(rep){
     '<font><sz val="8"/><color rgb="FF233A5E"/><name val="微软雅黑"/></font>' +
     '<font><sz val="7"/><color rgb="FF233A5E"/><name val="微软雅黑"/></font>' +
     '<font><sz val="6.5"/><color rgb="FF233A5E"/><name val="微软雅黑"/></font>' +
+    '<font><sz val="9"/><color rgb="FF1B2A44"/><name val="微软雅黑"/></font>' +
     '</fonts>' +
     '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
     '<fill><patternFill patternType="solid"><fgColor rgb="FF13325C"/><bgColor indexed="64"/></patternFill></fill>' +
@@ -2163,7 +2164,7 @@ function buildXlsx(rep){
     '<xf numFmtId="0" fontId="7" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
     '<xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
     '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
-    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="11" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
     '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>' +
     '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
     '<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
@@ -3014,7 +3015,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.24";
+var CUR_VER = "5.25";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
