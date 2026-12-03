@@ -1616,10 +1616,10 @@ function shortRange(a, b) {
   return fmtMD(a) + "-" + fmtMD(b);
 }
 /* 小计行的紧凑文本：同月省略重复月份，跨月保留完整，确保不挤到数值列 */
-function remarkStyle(len){
-  if (len <= 20) return 16;
-  if (len <= 34) return 17;
-  if (len <= 60) return 18;
+/* 优先用大字号占满两行，两行放不下才降字号。cap = 单行可容纳汉字数（列宽 34） */
+function remarkStyle(len, portrait){
+  var caps = portrait ? [[9, 40], [8, 46], [7, 52], [6.5, 56]] : [[9, 20], [7, 52], [6.5, 56]];
+  for (var i = 0; i < caps.length; i++){ if (len <= caps[i][1]) return (caps[i][0] === 9 ? 16 : (caps[i][0] === 8 ? 17 : (caps[i][0] === 7 ? 18 : 19))); }
   return 19;
 }
 function subSumShort(block) {
@@ -2007,7 +2007,7 @@ function buildXlsx(rep){
             cell("C", r ? cleanMachine(r.machine) : "", "s", 9),
             cell("D", r ? (Number(r.real) || 0) : "", r ? "n" : "s", r ? 14 : 9),
             cell("E", r ? (Number(r.piece) || 0) : "", r ? "n" : "s", r ? 14 : 9),
-            cell("F", r ? (r.remark || "") : "", "s", remarkStyle((r ? (r.remark || "") : "").length))
+            cell("F", r ? (r.remark || "") : "", "s", remarkStyle((r ? (r.remark || "") : "").length, true))
           ], 30);
           if (r && (r.remark || "").length > pMax) pMax = (r.remark || "").length;
         }
@@ -2061,7 +2061,7 @@ function buildXlsx(rep){
           dc.push(cell(cols[2], r ? cleanMachine(r.machine) : "", "s", 9));
           dc.push(cell(cols[3], r ? (Number(r.real) || 0) : "", r ? "n" : "s", r ? 14 : 9));
           dc.push(cell(cols[4], r ? (Number(r.piece) || 0) : "", r ? "n" : "s", r ? 14 : 9));
-          dc.push(cell(cols[5], r ? (r.remark || "") : "", "s", remarkStyle((r ? (r.remark || "") : "").length)));
+          dc.push(cell(cols[5], r ? (r.remark || "") : "", "s", remarkStyle((r ? (r.remark || "") : "").length, false)));
         });
         for (var k2 = 0; k2 < dc.length; k2++){ if (dc[k2].c.charAt(0) === "F" || dc[k2].c.charAt(0) === "M"){ var rl = String(dc[k2].v || "").length; if (rl > blockMax) blockMax = rl; } }
         dayRows.push(dc);
@@ -3006,7 +3006,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.19";
+var CUR_VER = "5.20";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
