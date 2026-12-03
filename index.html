@@ -415,6 +415,7 @@ function accMergeIndex(json){
   try {
     var d = JSON.parse(json);
     if (!d || !d.list || !d.list.length) return;
+    try { accHealOrphans(d); } catch(e){}
     var l = accList(), dm = delMap(), changed = false, delChanged = false;
     function find(id){ for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
     for (var j = 0; j < d.list.length; j++){
@@ -452,9 +453,56 @@ function accMergeIndex(json){
       try { refreshAccName(); } catch(e){}
       try { if (window.Android && Android.cloudGet) setTimeout(function(){ Android.cloudGet(curAccId()); }, 600); } catch(e){}
     }
+    if (l.length && !curAcc()) localStorage.setItem(CUR_ACC, l[0].id);
     _idxSynced = true;
     if (_idxWantPush){ _idxWantPush = false; accPushIndex(); }
   } catch(e){}
+}
+
+function mergeAccLocal(fromId, toId){
+  function rd(base, id){ try { return JSON.parse(localStorage.getItem(base + "__" + id) || "null"); } catch(e){ return null; } }
+  function wr(base, id, v){ try { localStorage.setItem(base + "__" + id, JSON.stringify(v)); } catch(e){} }
+  var fm = rd(KEY, fromId), tm = rd(KEY, toId);
+  if (fm && fm.length) wr(KEY, toId, mergeMainList(tm || [], rd(TKEY_BASE, toId) || [], fm, rd(TKEY_BASE, fromId) || [], 0));
+  var ft = rd(TKEY_BASE, fromId), tt = rd(TKEY_BASE, toId);
+  if (ft && ft.length) wr(TKEY_BASE, toId, mergeTrashList(tt || [], ft));
+  var fs = rd(SNAP_BASE, fromId), sp = rd(SNAP_BASE, toId);
+  if (fs && fs.length) wr(SNAP_BASE, toId, mergeSnapList(sp || [], fs));
+  try {
+    [KEY, TKEY_BASE, SNAP_BASE, ACC_TS].forEach(function(b){ localStorage.removeItem(b + "__" + fromId); });
+  } catch(e){}
+}
+/* 清理历史「改名=换id」留下的本地重复账户：名字形如「X(管理员)」且云端已无该 id，就并回 X */
+function accHealOrphans(d){
+  try {
+    if (!d || !d.list) return false;
+    var cloudIds = {};
+    for (var i = 0; i < d.list.length; i++) if (d.list[i] && d.list[i].id && !d.list[i].del) cloudIds[d.list[i].id] = 1;
+    var l = accList(), changed = false;
+    for (var k = l.length - 1; k >= 0; k--){
+      var a = l[k];
+      if (cloudIds[a.id]) continue;
+      var m = String(a.name || "").match(/^(.*?)[(（]管理员[)）]$/);
+      if (!m) continue;
+      var base = m[1].trim(), target = null;
+      for (var j = 0; j < l.length; j++) if (l[j] !== a && l[j].name === base) target = l[j];
+      if (!target) continue;
+      mergeAccLocal(a.id, target.id);
+      try { var dm = delMap(); dm[a.id] = Date.now(); saveDelMap(dm); } catch(e){}
+      if (curAccId() === a.id) localStorage.setItem(CUR_ACC, target.id);
+      l.splice(k, 1);
+      changed = true;
+    }
+    if (changed){
+      accSaveList(l);
+      try { renderAccList(); } catch(e){}
+      try { refreshAccName(); } catch(e){}
+      try { render(); } catch(e){}
+      accPushNow();
+      toast("已把改名产生的重复账户并回「" + (curAcc() && curAcc().name || "") + "」");
+    }
+    return changed;
+  } catch(e){ return false; }
 }
 
 function curAccId(){ return localStorage.getItem(CUR_ACC) || ""; }
@@ -2383,26 +2431,12 @@ function doRename(id, n){
   var l = accList(), t = null;
   for (var i = 0; i < l.length; i++) if (l[i].id === id) t = l[i];
   if (!t) return;
-  var oldId = t.id, newId = accIdOf(n);
-  var clash = false;
-  for (var j = 0; j < l.length; j++) if (l[j] !== t && l[j].id === newId) clash = true;
-  if (clash) { alert("已有同名账户"); return; }
-  if (oldId !== newId) markDeleted(oldId);
-  t.id = newId;
+  for (var j = 0; j < l.length; j++) if (l[j] !== t && l[j].name === n) { alert("已有同名账户"); return; }
+  /* 冻结 id：改名只改显示名，id / 本地键 / 云端文件全部不动 */
   t.name = n;
   t.ts = Date.now();
   accSaveList(l);
   accPushNow();
-  if (oldId !== newId) {
-    try {
-      var pairs = [[KEY, KEY], [TKEY_BASE, TKEY_BASE], [SNAP_BASE, SNAP_BASE], [ACC_TS, ACC_TS]];
-      for (var q = 0; q < pairs.length; q++) {
-        var v = localStorage.getItem(pairs[q][0] + "__" + oldId);
-        if (v !== null) { localStorage.setItem(pairs[q][1] + "__" + newId, v); localStorage.removeItem(pairs[q][0] + "__" + oldId); }
-      }
-    } catch(e){}
-    if (curAccId() === oldId) localStorage.setItem(CUR_ACC, newId);
-  }
   refreshAccName();
   renderAccList();
 }
@@ -2694,7 +2728,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.10";
+var CUR_VER = "5.11";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
