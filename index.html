@@ -204,6 +204,17 @@ textarea{min-height:58px;resize:vertical}
   #tableWrap th:nth-child(6),#tableWrap td:nth-child(6){min-width:66px}
   #tableWrap th:nth-child(7),#tableWrap td:nth-child(7){display:none}
 }
+.rc-tip{display:block;text-align:right;font-size:12px;color:#93a1b3;margin-top:4px}
+.rc-tip.over{color:#e8622c;font-weight:700}
+.rk-mask{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px}
+.rk-box{background:#fff;border-radius:16px;width:100%;max-width:330px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.rk-t{padding:20px 20px 6px;text-align:center;font-size:17px;font-weight:700;color:#12233d}
+.rk-m{padding:6px 20px 18px;text-align:center;font-size:14px;color:#5a6b80;line-height:1.6}
+.rk-b{display:flex;border-top:1px solid #e8edf3}
+.rk-b button{flex:1;padding:15px 0;font-size:15px;font-weight:600;background:#fff;border:0}
+.rk-b button+button{border-left:1px solid #e8edf3}
+#rkOpt{color:#e8622c}
+#rkScale{color:#5a6b80}
 </style>
 </head>
 <body>
@@ -235,7 +246,7 @@ textarea{min-height:58px;resize:vertical}
           <label>实作（颗）<input id="real" type="number" inputmode="decimal"></label>
           <label>结料批数<input id="piece" type="number" inputmode="decimal"></label>
         </div>
-        <label class="wide">备注<textarea id="remark" rows="2" placeholder="选填，例如：换料 / 停机 30 分钟"></textarea></label>
+        <label class="wide">备注<textarea id="remark" rows="2" oninput="updRemarkCount()" placeholder="选填，例如：换料 / 停机 30 分钟"></textarea><span id="remarkCount" class="rc-tip">0 / 35 字</span></label>
         <div class="fc-foot">
           <button class="btn-cancel" id="cancelBtn" style="display:none" onclick="cancelEdit()">取消</button>
           <button class="btn-submit" id="addBtn" onclick="addRecord()">提交</button>
@@ -804,6 +815,38 @@ function save(a){
 
 var editingId = null;
 
+function updRemarkCount(){
+  var el = document.getElementById("remark"), tip = document.getElementById("remarkCount");
+  if (!el || !tip) return;
+  var n = (el.value || "").replace(/\s+$/, "").length;
+  tip.textContent = n + " / 35 字";
+  tip.className = "rc-tip" + (n > 35 ? " over" : "");
+}
+
+function askRemarkOver(len){
+  var old = document.getElementById("rkMask");
+  if (old) old.parentNode.removeChild(old);
+  var m = document.createElement("div");
+  m.id = "rkMask"; m.className = "rk-mask";
+  m.innerHTML = '<div class="rk-box">'
+    + '<div class="rk-t">备注偏长</div>'
+    + '<div class="rk-m">当前 ' + len + ' 字，超过 35 字两行 10 号字的容量。<br>优化字数可保持 10 号字；缩放显示会自动缩小备注字号。</div>'
+    + '<div class="rk-b"><button id="rkOpt">优化字数</button><button id="rkScale">缩放显示</button></div>'
+    + '</div>';
+  document.body.appendChild(m);
+  document.getElementById("rkOpt").onclick = function(){
+    m.parentNode.removeChild(m);
+    var t = document.getElementById("remark");
+    if (t){ t.focus(); t.setSelectionRange(35, t.value.length); }
+    toast("已选中第 36 字以后的内容，删到 35 字内即可");
+  };
+  document.getElementById("rkScale").onclick = function(){
+    m.parentNode.removeChild(m);
+    window.__rmForce = true;
+    addRecord();
+  };
+}
+
 function addRecord(){
   var date = document.getElementById("date").value;
   var shift = document.getElementById("shift").value;
@@ -814,6 +857,11 @@ function addRecord(){
   var remark = (document.getElementById("remark").value || "").trim();
   if (!date) { alert("请选择日期"); return; }
   if (!m) { alert("请填写机台"); return; }
+  if (remark.length > 35 && !window.__rmForce) {
+    askRemarkOver(remark.length);
+    return;
+  }
+  window.__rmForce = false;
   var arr = load();
   if (editingId !== null) {
     var idx = arr.findIndex(function(x){ return String(x.id) === String(editingId); });
@@ -839,6 +887,7 @@ function editRecord(id){
   document.getElementById("real").value = r.real;
   document.getElementById("piece").value = r.piece;
   document.getElementById("remark").value = r.remark || "";
+  updRemarkCount();
   document.getElementById("addBtn").textContent = "保存修改";
   document.getElementById("cancelBtn").style.display = "block";
   switchTab("input");
@@ -856,6 +905,7 @@ function resetForm(){
   document.getElementById("real").value = "";
   document.getElementById("piece").value = "";
   document.getElementById("remark").value = "";
+  updRemarkCount();
   document.getElementById("addBtn").textContent = "添加记录";
   document.getElementById("cancelBtn").style.display = "none";
 }
@@ -1624,12 +1674,14 @@ function remarkStyle(len, portrait, maxPt){
 function remarkInfo(len, portrait, maxPt){
   var mx = maxPt || 10;
   if (!len) return { pt: 10, style: 20, ht: 15 };
-  var caps = [[10, 36, 20, 26], [9, 40, 16, 24], [8, 44, 17, 22], [7, 50, 18, 20], [6.5, 54, 19, 18]];
+  /* [字号, 单行容量, 两行容量, 样式, 单行高, 两行高] */
+  var caps = [[10, 18, 35, 20, 17, 28], [9, 20, 40, 16, 16, 25], [8, 23, 44, 17, 15, 23],
+              [7, 26, 50, 18, 15, 21], [6.5, 28, 54, 19, 14, 19]];
   for (var i = 0; i < caps.length; i++){
     if (caps[i][0] > mx) continue;
-    if (len <= caps[i][1]) return { pt: caps[i][0], style: caps[i][2], ht: caps[i][3] };
+    if (len <= caps[i][2]) return { pt: caps[i][0], style: caps[i][3], ht: (len <= caps[i][1] ? caps[i][4] : caps[i][5]) };
   }
-  return { pt: 6.5, style: 19, ht: 18 };
+  return { pt: 6.5, style: 19, ht: 19 };
 }
 function subSumShort(block) {
   if (!block || !block[0] || !block[block.length - 1]) return "小计";
@@ -2129,7 +2181,7 @@ function buildXlsx(rep){
         '<col min="10" max="10" width="7.5" customWidth="1"/><col min="11" max="11" width="9.5" customWidth="1"/>' +
         '<col min="12" max="12" width="8" customWidth="1"/><col min="13" max="13" width="34" customWidth="1"/></cols>') +
     '<sheetData>' + sheetRows + '</sheetData>' + mergeXml + breakXml +
-    '<pageMargins left="0.3" right="0.3" top="0.3" bottom="0.3" header="0.1" footer="0.1"/>' +
+    '<pageMargins left="0.3" right="0.3" top="0.25" bottom="0.25" header="0.08" footer="0.08"/>' +
     '<pageSetup paperSize="9" orientation="' + (PORT ? "portrait" : "landscape") + '" fitToWidth="1" fitToHeight="0"/>' +
     '</worksheet>';
 
@@ -3023,7 +3075,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.27";
+var CUR_VER = "5.28";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
