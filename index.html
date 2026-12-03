@@ -1790,21 +1790,19 @@ function renderAccList(){
   var box = document.getElementById("accListBox");
   if (!box) return;
   var l = accList(), cur = curAccId(), h = "";
-  var pill = 'border:0;border-radius:7px;padding:6px 10px;font-size:12px;';
   for (var i = 0; i < l.length; i++){
     var on = l[i].id === cur;
-    h += '<div style="border:1px solid ' + (on ? "#e8622c" : "#e2e8f0") + ';background:' + (on ? "#fff6f1" : "#fff") + ';border-radius:10px;padding:10px 12px">'
+    h += '<div onclick="' + (on ? '' : 'accSwitch(\'' + l[i].id + '\')') + '" style="cursor:pointer;border:1px solid ' + (on ? "#e8622c" : "#e2e8f0") + ';background:' + (on ? "#fff6f1" : "#fff") + ';border-radius:10px;padding:13px 14px">'
       + '<div style="display:flex;align-items:center;gap:8px">'
-      +   '<div style="flex:1;min-width:0;font-size:14px;font-weight:600;color:#12233d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (l[i].name || "未命名")
-      +     (on ? ' <span style="font-size:11px;font-weight:400;color:#e8622c">当前</span>' : '') + '</div>'
-      +   (on ? '' : '<button onclick="accSwitch(\'' + l[i].id + '\')" style="' + pill + 'background:#12233d;color:#fff">切换</button>')
+      +   '<div style="flex:1;min-width:0;font-size:15px;color:#12233d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (l[i].name || "未命名") + '</div>'
+      +   (l[i].pw ? '<span style="font-size:11px;color:#1f7a44;background:#e8f5ec;border-radius:6px;padding:3px 6px">有密码</span>' : '')
+      +   (on ? '<span style="font-size:11px;color:#e8622c">当前</span>' : '<span style="font-size:11px;color:#9aa8b8">切换 ›</span>')
       + '</div>'
-      + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'
-      +   '<button onclick="accSetPw(\'' + l[i].id + '\')" style="' + pill + 'background:' + (l[i].pw ? "#e8f5ec;color:#1f7a44" : "#f1f4f8;color:#5a6b80") + '">' + (l[i].pw ? "已设置密码" : "设置密码") + '</button>'
-      +   '<button onclick="viewAcc(\'' + l[i].id + '\')" style="' + pill + 'background:#eef3f9;color:#2a4a6b">查看数据</button>'
-      +   '<button onclick="accRename(\'' + l[i].id + '\')" style="' + pill + 'background:#f1f4f8;color:#5a6b80">改名</button>'
-      +   (l.length > 1 ? '<button onclick="accDel(\'' + l[i].id + '\')" style="' + pill + 'background:#fdecec;color:#d9534f">删除</button>' : '')
-      + '</div>'
+      + (on ? '<div style="display:flex;gap:14px;margin-top:9px;font-size:12px">'
+          + '<span onclick="event.stopPropagation();accSetPw(\'' + l[i].id + '\')" style="color:#2a4a6b">' + (l[i].pw ? "修改密码" : "设置密码") + '</span>'
+          + '<span onclick="event.stopPropagation();accRename(\'' + l[i].id + '\')" style="color:#5a6b80">改名</span>'
+          + (l.length > 1 ? '<span onclick="event.stopPropagation();accDel(\'' + l[i].id + '\')" style="color:#d9534f">删除</span>' : '')
+          + '</div>' : '')
       + '</div>';
   }
   box.innerHTML = h;
@@ -2143,7 +2141,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "4.9";
+var CUR_VER = "5.0";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
@@ -2332,7 +2330,6 @@ function doUpdate(){
     </div>
     <div id="accStatus" style="font-size:11px;color:#8a99ab;margin:-4px 0 10px">未同步</div>
     <div id="accListBox" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px"></div>
-    <button onclick="viewAcc('__ALL__')" style="width:100%;border:1px solid #cfe0f2;background:#eef3f9;color:#2a4a6b;border-radius:9px;padding:11px;font-size:14px;font-weight:600;margin-bottom:12px">查看全部账户数据（只读汇总）</button>
     <div style="display:flex;gap:8px">
       <input id="accNewName" placeholder="新账户名称，如 张三" style="flex:1;min-width:0;padding:10px;border:1px solid #d5dde8;border-radius:8px;font-size:14px">
       <button onclick="accNew()" style="flex:none;border:0;background:#e8622c;color:#fff;border-radius:8px;padding:0 16px;font-size:14px;font-weight:600">新增</button>
