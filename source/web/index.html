@@ -1618,9 +1618,9 @@ function shortRange(a, b) {
 /* 小计行的紧凑文本：同月省略重复月份，跨月保留完整，确保不挤到数值列 */
 /* 优先用大字号占满两行，两行放不下才降字号。cap = 单行可容纳汉字数（列宽 34） */
 function remarkStyle(len, portrait){
-  var caps = portrait ? [[9, 40], [8, 46], [7, 52], [6.5, 56]] : [[9, 20], [7, 52], [6.5, 56]];
+  var caps = portrait ? [[9, 40], [8, 46], [7, 52], [6.5, 56]] : [[9, 25], [8, 56], [7, 64]];
   for (var i = 0; i < caps.length; i++){ if (len <= caps[i][1]) return (caps[i][0] === 9 ? 16 : (caps[i][0] === 8 ? 17 : (caps[i][0] === 7 ? 18 : 19))); }
-  return 19;
+  return portrait ? 19 : 18;
 }
 function subSumShort(block) {
   if (!block || !block[0] || !block[block.length - 1]) return "小计";
@@ -2025,11 +2025,11 @@ function buildXlsx(rep){
   merges.push("A1:C1", "D1:F1", "H1:M1");
   addRow([cell("A", "机台实作明细", "s", 1), cell("D", "MACHINE OUTPUT REPORT", "s", 2), cell("H", "共 " + rep.calendar.length + " 天 ｜ 白班 / 夜班", "s", 3)], 26);
   merges.push("H2:M2");
-  addRow([cell("H", "统计周期 " + period + "　实作：颗 ｜ 结料：批", "s", 3)], 14);
+  addRow([cell("H", "统计周期 " + period + "　实作：颗 ｜ 结料：批", "s", 3)], 12);
   merges.push("A3:M3");
-  addRow([cell("A", "", "s", 5)], 4);
+  addRow([cell("A", "", "s", 5)], 2);
   merges.push("B4:D4", "I4:K4");
-  addRow([cell("A", "白班", "s", 4), cell("B", "SHIFT A / DAY", "s", 6), cell("H", "夜班", "s", 4), cell("I", "SHIFT B / NIGHT", "s", 6)], 18);
+  addRow([cell("A", "白班", "s", 4), cell("B", "SHIFT A / DAY", "s", 6), cell("H", "夜班", "s", 4), cell("I", "SHIFT B / NIGHT", "s", 6)], 14);
 
   var pages = [], PGX = 4;   /* 横版 A4 一页 4 组（16 天） */
   for (var pi = 0; pi < rep.groups.length; pi += PGX) pages.push(rep.groups.slice(pi, pi + PGX));
@@ -2040,12 +2040,12 @@ function buildXlsx(rep){
       var rn = rows.length + 1;
       var rng = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + " – " + fmtMD(block[block.length - 1]);
       merges.push("A" + rn + ":F" + rn, "H" + rn + ":M" + rn);
-      addRow([cell("A", rng + " ｜ 白班 4 天", "s", 7), cell("H", rng + " ｜ 夜班 4 天", "s", 7)], 14);
+      addRow([cell("A", rng + " ｜ 白班 4 天", "s", 7), cell("H", rng + " ｜ 夜班 4 天", "s", 7)], 12);
 
       var hc = [];
       LC.forEach(function(L, i){ hc.push(cell(L, HD[i], "s", 8)); });
       RC.forEach(function(R, i){ hc.push(cell(R, HD[i], "s", 8)); });
-      addRow(hc, 15);
+      addRow(hc, 13);
 
       var sums = { "白班": { r: 0, p: 0 }, "夜班": { r: 0, p: 0 } };
       var dayRows = [], blockMax = 0;
@@ -2066,7 +2066,7 @@ function buildXlsx(rep){
         for (var k2 = 0; k2 < dc.length; k2++){ if (dc[k2].c.charAt(0) === "F" || dc[k2].c.charAt(0) === "M"){ var rl = String(dc[k2].v || "").length; if (rl > blockMax) blockMax = rl; } }
         dayRows.push(dc);
       }
-      var rh = 18;
+      var rh = 20;
       dayRows.forEach(function(dr){ addRow(dr, rh); });
 
       var rs = rows.length + 1;
@@ -2075,9 +2075,9 @@ function buildXlsx(rep){
       addRow([
         cell("A", st, "s", 12), cell("D", sums["白班"].r, "n", 15), cell("E", sums["白班"].p, "n", 15), cell("F", "", "s", 12),
         cell("H", st, "s", 12), cell("K", sums["夜班"].r, "n", 15), cell("L", sums["夜班"].p, "n", 15), cell("M", "", "s", 12)
-      ], 14);
+      ], 13);
 
-      if (gi < pg.length - 1) addRow([], 4);
+      if (gi < pg.length - 1) addRow([], 3);
     });
     if (pgi < pages.length - 1) breaks.push(rows.length);
   });
@@ -3006,7 +3006,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.22";
+var CUR_VER = "5.23";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
