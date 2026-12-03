@@ -674,7 +674,8 @@ function storeSizeKB(){
       if (k.indexOf("__" + curAccId()) < 0) continue;
       n += k.length + String(localStorage.getItem(k) || "").length;
     }
-    return Math.round(n * 2 / 1024); /* 中文按 2 字节粗算 */
+    var kb = n * 2 / 1024; /* 中文按 2 字节粗算 */
+    return kb < 10 ? Math.round(kb * 10) / 10 : Math.round(kb);
   } catch(e){ return 0; }
 }
 function dropOldestSnap(){
