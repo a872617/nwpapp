@@ -245,6 +245,7 @@ textarea{min-height:58px;resize:vertical}
         <div class="more-body">
           <label>备份名（选填）</label>
           <input id="backupName" type="text" placeholder="例如：12月2日交接前">
+          <div id="storeMeter" style="font-size:11px;color:#8a99ab;margin:-2px 0 8px;text-align:center">本地占用 —</div>
           <button class="btn sec" onclick="createBackup()">备份记录</button>
                               <label>恢复选择</label>
           <select id="backupSelect" onchange="toggleRestoreBtn()"></select>
@@ -504,12 +505,37 @@ accInit();
 
 /* ===== 云端同步（GitHub 仓库） ===== */
 var cloudTimer = null;
+var retryTimer = null, retryDelay = 5000, retryCount = 0;
+function markPending(id, on){
+  try {
+    var m = JSON.parse(localStorage.getItem("nwp_pending") || "{}");
+    if (on) m[id] = Date.now(); else delete m[id];
+    localStorage.setItem("nwp_pending", JSON.stringify(m));
+  } catch(e){}
+}
+function hasPending(id){
+  try { var m = JSON.parse(localStorage.getItem("nwp_pending") || "{}"); return !!m[id]; } catch(e){ return false; }
+}
+function scheduleRetry(){
+  clearTimeout(retryTimer);
+  retryDelay = Math.min(300000, retryDelay * (retryCount === 0 ? 1 : 2));
+  retryCount++;
+  retryTimer = setTimeout(function(){
+    try { if (window.Android && Android.cloudPut && curAccId()) { Android.cloudPut(curAccId(), cloudPayload()); } }
+    catch(e){ scheduleRetry(); }
+  }, retryDelay);
+  setAccStatus("同步失败，将于 " + Math.round(retryDelay/1000) + " 秒后重试");
+}
 function cloudQueue(){
   try {
     if (!window.Android || !Android.cloudPut) return;
     clearTimeout(cloudTimer);
     cloudTimer = setTimeout(function(){
-      try { Android.cloudPut(curAccId(), cloudPayload()); } catch(e){}
+      var id = curAccId();
+      try {
+        markPending(id, true);
+        Android.cloudPut(id, cloudPayload());
+      } catch(e){ markPending(id, true); scheduleRetry(); }
     }, 900);
   } catch(e){}
 }
@@ -525,10 +551,63 @@ window.__onCloudPut = function(id, ok, msg){
   try {
     if (id === "__accounts") return;
     if (id !== curAccId()) return;
-    if (ok) { setAccStatus("已同步 " + new Date().toTimeString().slice(0,5)); }
-    else { setAccStatus("同步失败：" + (msg || "网络异常")); }
+    if (ok) {
+      markPending(id, false);
+      retryCount = 0; retryDelay = 5000; clearTimeout(retryTimer);
+      setAccStatus("已同步 " + new Date().toTimeString().slice(0,5));
+    } else {
+      markPending(id, true);
+      setAccStatus("同步失败：" + (msg || "网络异常"));
+      scheduleRetry();
+    }
   } catch(e){}
 };
+function recIdOf(r){ return (r && r.id != null) ? String(r.id) : ""; }
+function recTsOf(r, fb){ return Number(r && r.updatedAt) || Number(r && r.ts) || fb || 0; }
+function mergeTrashList(a, b){
+  var map = {}, out = [], k;
+  (a || []).concat(b || []).forEach(function(t){
+    if (!t || !t.r) return;
+    var key = recIdOf(t.r);
+    if (!key) return;
+    if (!map[key] || (Number(t.delAt) || 0) > (Number(map[key].delAt) || 0)) map[key] = t;
+  });
+  for (k in map) if (Object.prototype.hasOwnProperty.call(map, k)) out.push(map[k]);
+  out.sort(function(x, y){ return (Number(y.delAt) || 0) - (Number(x.delAt) || 0); });
+  return out.slice(0, 500);
+}
+function mergeMainList(localMain, localTrash, remoteMain, remoteTrash, remoteTs){
+  var del = {}, k;
+  (localTrash || []).concat(remoteTrash || []).forEach(function(t){
+    var id = recIdOf(t && t.r);
+    if (id) del[id] = Math.max(del[id] || 0, Number(t.delAt) || 0);
+  });
+  var map = {};
+  function put(r, fb){
+    var id = recIdOf(r);
+    if (!id) return;
+    var ts = recTsOf(r, fb);
+    if (del[id] && del[id] >= ts) return;          /* 已删除且删除时间不早于该记录 */
+    var old = map[id];
+    if (!old || ts >= old.ts) map[id] = { r: r, ts: ts };
+  }
+  (remoteMain || []).forEach(function(r){ put(r, remoteTs); });
+  (localMain || []).forEach(function(r){ put(r, remoteTs); });
+  var out = [];
+  for (k in map) if (Object.prototype.hasOwnProperty.call(map, k)) out.push(map[k].r);
+  return out;
+}
+function mergeSnapList(a, b){
+  var map = {}, out = [], k;
+  (a || []).concat(b || []).forEach(function(x){
+    if (!x || !x.time) return;
+    if (!map[x.time]) map[x.time] = x;
+  });
+  for (k in map) if (Object.prototype.hasOwnProperty.call(map, k)) out.push(map[k]);
+  out.sort(function(x, y){ return (Number(y.time) || 0) - (Number(x.time) || 0); });
+  return out.slice(0, SNAP_MAX);
+}
+
 window.__onCloudGet = function(id, json, msg){
   try {
     if (id === "__accounts") { if (json) accMergeIndex(json); return; }
@@ -536,16 +615,36 @@ window.__onCloudGet = function(id, json, msg){
     if (!json) { setAccStatus("云端暂无数据"); return; }
     var d = JSON.parse(json);
     if (!d || d.acc !== id) return;
-    var localTs = Number(localStorage.getItem(K(ACC_TS)) || 0);
-    if ((Number(d.ts) || 0) > localTs) {
-      localStorage.setItem(K(KEY), JSON.stringify(d.main || []));
-      localStorage.setItem(K(TKEY), JSON.stringify(d.trash || []));
-      if (d.snaps) localStorage.setItem(K(SNAP_KEY), JSON.stringify(d.snaps));
-      localStorage.setItem(K(ACC_TS), String(d.ts));
+
+    var remoteTs = Number(d.ts) || 0;
+    var localMain = load(), localTrash = loadTrash(), localSnaps = loadSnaps();
+    var mergedMain = mergeMainList(localMain, localTrash, d.main || [], d.trash || [], remoteTs);
+    var mergedTrash = mergeTrashList(localTrash, d.trash || []);
+    var mergedSnaps = mergeSnapList(localSnaps, d.snaps || []);
+
+    var changed = JSON.stringify(mergedMain) !== JSON.stringify(localMain)
+               || JSON.stringify(mergedTrash) !== JSON.stringify(localTrash)
+               || JSON.stringify(mergedSnaps) !== JSON.stringify(localSnaps);
+
+    if (changed){
+      localStorage.setItem(K(KEY), JSON.stringify(mergedMain));
+      localStorage.setItem(K(TKEY), JSON.stringify(mergedTrash));
+      localStorage.setItem(K(SNAP_KEY), JSON.stringify(mergedSnaps));
       render();
-      toast("已载入云端数据（" + (d.name || "账户") + "）");
+      try { renderGroups(); } catch(e){}
+      try { renderBackupSelect(); } catch(e){}
+      toast("已合并云端数据（按记录取最新）");
     }
-    setAccStatus("云端已是最新");
+    var localTs = Number(localStorage.getItem(K(ACC_TS)) || 0);
+    localStorage.setItem(K(ACC_TS), String(Math.max(remoteTs, localTs)));
+
+    /* 本机有云端没有的记录/回收项 → 回推合并结果 */
+    if (mergedMain.length > (d.main || []).length || mergedTrash.length > (d.trash || []).length){
+      setAccStatus("已合并，正在回传…");
+      cloudQueue();
+    } else {
+      setAccStatus(changed ? "已合并云端数据" : "云端已是最新");
+    }
   } catch(e){}
 };
 function setAccStatus(t){
@@ -566,7 +665,57 @@ function load(){
   if (arr.length) save(arr);
   return arr;
 }
-function save(a){ localStorage.setItem(K(KEY), JSON.stringify(a)); cloudQueue(); }
+function storeSizeKB(){
+  try {
+    var n = 0;
+    for (var i = 0; i < localStorage.length; i++){
+      var k = localStorage.key(i);
+      if (!k) continue;
+      if (k.indexOf("__" + curAccId()) < 0) continue;
+      n += k.length + String(localStorage.getItem(k) || "").length;
+    }
+    return Math.round(n * 2 / 1024); /* 中文按 2 字节粗算 */
+  } catch(e){ return 0; }
+}
+function dropOldestSnap(){
+  try {
+    var sn = loadSnaps();
+    if (!sn.length) return false;
+    sn.pop();
+    localStorage.setItem(K(SNAP_KEY), JSON.stringify(sn));
+    try { renderBackupSelect(); } catch(e){}
+    return true;
+  } catch(e){ return false; }
+}
+function updateStoreMeter(){
+  try {
+    var el = document.getElementById("storeMeter");
+    if (!el) return;
+    var kb = storeSizeKB();
+    var pct = Math.min(100, Math.round(kb / 5120 * 100));
+    el.textContent = "本地占用 " + kb + " KB（约 " + pct + "%）｜ 备份最多 " + SNAP_MAX + " 份";
+    el.style.color = pct > 80 ? "#d9534f" : (pct > 60 ? "#b5761a" : "#8a99ab");
+  } catch(e){}
+}
+function save(a){
+  try {
+    localStorage.setItem(K(KEY), JSON.stringify(a));
+  } catch(e){
+    /* 容量不足：先丢最旧的备份快照，最多丢 5 份再试 */
+    var ok = false;
+    for (var t = 0; t < 5 && !ok; t++){
+      if (!dropOldestSnap()) break;
+      try { localStorage.setItem(K(KEY), JSON.stringify(a)); ok = true; } catch(e2){}
+    }
+    if (!ok) {
+      alert("本地存储空间已满，无法保存。\n已自动清理旧备份仍不够，请到「备份/恢复」里删除不需要的备份，或导出后清理历史记录。");
+    } else {
+      toast("空间不足，已自动清理最旧的备份");
+    }
+  }
+  updateStoreMeter();
+  cloudQueue();
+}
 
 var editingId = null;
 
@@ -584,10 +733,10 @@ function addRecord(){
   if (editingId !== null) {
     var idx = arr.findIndex(function(x){ return String(x.id) === String(editingId); });
     if (idx >= 0) {
-      Object.assign(arr[idx], { date: date, shift: shift, daynight: daynight, machine: m, real: real, piece: piece, remark: remark });
+      Object.assign(arr[idx], { date: date, shift: shift, daynight: daynight, machine: m, real: real, piece: piece, remark: remark, updatedAt: Date.now() });
     }
   } else {
-    arr.push({ id: Date.now() + Math.random(), date: date, shift: shift, daynight: daynight, machine: m, real: real, piece: piece, remark: remark });
+    arr.push({ id: Date.now() + Math.random(), date: date, shift: shift, daynight: daynight, machine: m, real: real, piece: piece, remark: remark, updatedAt: Date.now() });
   }
   save(arr);
   resetForm();
@@ -1793,6 +1942,7 @@ function closeTableReport(){
 
 /* ===== 回收箱 ===== */
 var TKEY = "ji_tai_zhang_trash_v1";
+var SNAP_MAX = 10;
 var TRASH_KEEP_DAYS = 30;
 function loadTrash(){
   try {
@@ -1800,7 +1950,7 @@ function loadTrash(){
     return Object.prototype.toString.call(a) === "[object Array]" ? a : [];
   } catch(e){ return []; }
 }
-function saveTrash(a){ try { localStorage.setItem(K(TKEY), JSON.stringify(a)); } catch(e){} cloudQueue(); }
+function saveTrash(a){ try { localStorage.setItem(K(TKEY), JSON.stringify(a)); } catch(e){} updateStoreMeter(); cloudQueue(); }
 function purgeTrash(){
   var t = loadTrash(), now = Date.now(), keep = [];
   for (var i = 0; i < t.length; i++){
@@ -2429,7 +2579,7 @@ function createBackup(){
   var name = (nameEl && nameEl.value || "").trim();
   var snaps = loadSnaps();
   snaps.unshift({ time: Date.now(), name: name || ("备份 " + fmtTime(Date.now())), records: arr.map(function(r){ return Object.assign({}, r); }) });
-  if (snaps.length > 30) snaps.length = 30; // 最多保留30份
+  if (snaps.length > SNAP_MAX) snaps.length = SNAP_MAX; // 容量保护：最多 10 份
   saveSnaps(snaps);
   if (nameEl) nameEl.value = "";
   renderBackupSelect();
@@ -2509,7 +2659,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.7";
+var CUR_VER = "5.8";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
@@ -2655,6 +2805,10 @@ function doUpdate(){
   renderGroups();
   renderBackupSelect();
   try { ensureAdmin(); } catch(e){}
+  try { updateStoreMeter(); } catch(e){}
+  setTimeout(function(){
+    try { if (curAccId() && hasPending(curAccId())) { setAccStatus("检测到待同步数据，正在补传…"); cloudQueue(); } } catch(e){}
+  }, 2200);
   try { paintRepMode(); } catch(e){}
   switchTab("input");
   var ub = document.getElementById("updBtn");
