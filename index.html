@@ -370,16 +370,23 @@ function accSaveList(a){
   try { accPushIndex(); } catch(e){}
 }
 var _accIdxBusy = false;
+var _accIdxPending = false;
 function accPushIndex(){
   try {
-    if (!window.Android || !Android.cloudPut || _accIdxBusy) return;
+    if (!window.Android || !Android.cloudPut) return;
+    if (_accIdxBusy) { _accIdxPending = true; return; }
     _accIdxBusy = true;
     var list = accList().map(function(a){ return { id: a.id, name: a.name, pw: a.pw || "", pwTs: a.pwTs || 0 }; });
     setTimeout(function(){
       try { Android.cloudPut("__accounts", JSON.stringify({ v: 1, ts: Date.now(), list: list })); } catch(e){}
       _accIdxBusy = false;
-    }, 400);
+      if (_accIdxPending) { _accIdxPending = false; accPushIndex(); }
+    }, 200);
   } catch(e){ _accIdxBusy = false; }
+}
+function accPushNow(){
+  _accIdxPending = false;
+  accPushIndex();
 }
 function accMergeIndex(json){
   try {
@@ -1888,22 +1895,27 @@ function doSwitch(id){
 function accSetPw(id){
   var a = accById(id); if (!a) return;
   var has = !!a.pw;
-  openAsk(has ? "修改或取消密码" : "为「" + a.name + "」设置密码", [
-    { type: "password", placeholder: has ? "当前密码" : "新密码（留空=不设密码）" },
-    { type: "password", placeholder: "再输一次确认" }
-  ], function(v){
+  var fields = has
+    ? [ { type: "password", placeholder: "当前密码" },
+        { type: "password", placeholder: "新密码（留空=取消密码）" },
+        { type: "password", placeholder: "再输一次新密码" } ]
+    : [ { type: "password", placeholder: "新密码（留空=不设密码）" },
+        { type: "password", placeholder: "再输一次新密码" } ];
+  openAsk(has ? "修改密码" : "为「" + a.name + "」设置密码", fields, function(v){
     var l = accList(), t = null;
     for (var i = 0; i < l.length; i++) if (l[i].id === id) t = l[i];
     if (!t) { document.getElementById("askErr").textContent = "账户不存在"; return false; }
-    var cur = v[0] || "", cf = v[1] || "";
-    if (has && pwHash(cur) !== t.pw) { document.getElementById("askErr").textContent = "当前密码不对"; return false; }
-    if (cur !== cf) { document.getElementById("askErr").textContent = "两次输入不一致"; return false; }
-    if (!cur) { delete t.pw; }
-    else { t.pw = pwHash(cur); }
+    var oldPw = has ? (v[0] || "") : "";
+    var np = has ? (v[1] || "") : (v[0] || "");
+    var cf = has ? (v[2] || "") : (v[1] || "");
+    if (has && pwHash(oldPw) !== t.pw) { document.getElementById("askErr").textContent = "当前密码不对"; return false; }
+    if (np !== cf) { document.getElementById("askErr").textContent = "两次新密码不一致"; return false; }
+    if (!np) { delete t.pw; } else { t.pw = pwHash(np); }
     t.pwTs = Date.now();
     accSaveList(l);
+    accPushNow();
     renderAccList();
-    toast(cur ? "密码已保存" : "已取消密码");
+    toast(np ? "密码已保存并同步" : "已取消密码并同步");
   });
 }
 
@@ -2035,6 +2047,7 @@ function accNew(){
   for (var k = 0; k < l.length; k++) if (l[k].id === id) { alert("名称已存在"); return; }
   l.push({ id: id, name: name });
   accSaveList(l);
+  accPushNow();
   el.value = "";
   accSwitch(id);
   toast("已新增账户并切换");
@@ -2061,6 +2074,7 @@ function doRename(id, n){
   t.id = newId;
   t.name = n;
   accSaveList(l);
+  accPushNow();
   if (oldId !== newId) {
     try {
       var pairs = [[KEY, KEY], [TKEY_BASE, TKEY_BASE], [SNAP_BASE, SNAP_BASE], [ACC_TS, ACC_TS]];
@@ -2081,6 +2095,7 @@ function accDel(id){
   var keep = [];
   for (var i = 0; i < l.length; i++) if (l[i].id !== id) keep.push(l[i]);
   accSaveList(keep);
+  accPushNow();
   try {
     localStorage.removeItem(KEY + "__" + id);
     localStorage.removeItem(TKEY_BASE + "__" + id);
@@ -2360,7 +2375,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.3";
+var CUR_VER = "5.4";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
