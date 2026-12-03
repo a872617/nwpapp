@@ -1665,6 +1665,62 @@ function accSetPw(id){
   });
 }
 
+/* ===== 只读查看其它账户数据 ===== */
+function loadFor(id){
+  try {
+    var raw = localStorage.getItem(KEY + "__" + id);
+    var a = raw ? JSON.parse(raw) : [];
+    return Object.prototype.toString.call(a) === "[object Array]" ? a : [];
+  } catch(e){ return []; }
+}
+function accNameOf(id){
+  var l = accList();
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i].name;
+  return id;
+}
+function viewAcc(id){
+  var all = (id === "__ALL__");
+  var list = accList(), rows = [], total = 0;
+  var targets = [];
+  if (all) { for (var i = 0; i < list.length; i++) targets.push(list[i]); }
+  else { targets.push({ id: id, name: accNameOf(id) }); }
+  for (var t = 0; t < targets.length; t++){
+    var arr = loadFor(targets[t].id);
+    total += arr.length;
+    for (var k = 0; k < arr.length; k++){
+      var r = arr[k];
+      rows.push({ acc: targets[t].name, cur: targets[t].id === curAccId(), r: r });
+    }
+  }
+  rows.sort(function(a, b){ return String(a.r.date) < String(b.r.date) ? 1 : -1; });
+  document.getElementById("viewTitle").textContent = all ? "全部账户数据" : ("「" + accNameOf(id) + "」的数据");
+  document.getElementById("viewHint").textContent = "只读查看 · 共 " + total + " 条，不能在这里修改";
+  if (!rows.length){
+    document.getElementById("viewBody").innerHTML = '<div style="padding:24px;text-align:center;color:#8a99ab;font-size:13px">暂无记录</div>';
+  } else {
+    var h = '<table style="width:100%;border-collapse:collapse;font-size:12px">'
+      + '<thead><tr style="background:#f5f8fc;color:#5a6b80">'
+      + (all ? '<th style="padding:6px 4px;text-align:left">账户</th>' : '')
+      + '<th style="padding:6px 4px;text-align:left">日期</th><th style="padding:6px 4px">班别</th><th style="padding:6px 4px;text-align:left">机台</th><th style="padding:6px 4px">实作</th><th style="padding:6px 4px">结料</th>'
+      + '</tr></thead><tbody>';
+    for (var q = 0; q < rows.length; q++){
+      var x = rows[q], r = x.r;
+      h += '<tr style="border-bottom:1px solid #eef1f5">'
+        + (all ? '<td style="padding:6px 4px;color:' + (x.cur ? "#e8622c" : "#2a4a6b") + '">' + x.acc + '</td>' : '')
+        + '<td style="padding:6px 4px;white-space:nowrap">' + (r.date || "") + '</td>'
+        + '<td style="padding:6px 4px;text-align:center">' + (r.daynight || "") + (r.shift || "") + '</td>'
+        + '<td style="padding:6px 4px">' + (r.machine || "") + '</td>'
+        + '<td style="padding:6px 4px;text-align:center">' + (r.real || 0) + '</td>'
+        + '<td style="padding:6px 4px;text-align:center">' + (r.piece || 0) + '</td>'
+        + '</tr>';
+    }
+    h += '</tbody></table>';
+    document.getElementById("viewBody").innerHTML = h;
+  }
+  document.getElementById("viewModal").style.display = "block";
+}
+function closeView(){ document.getElementById("viewModal").style.display = "none"; }
+
 /* ===== 账户界面 ===== */
 function refreshAccName(){
   try {
@@ -1688,6 +1744,7 @@ function renderAccList(){
     h += '<div style="display:flex;align-items:center;gap:8px;border:1px solid ' + (on ? "#e8622c" : "#e2e8f0") + ';background:' + (on ? "#fff6f1" : "#fff") + ';border-radius:10px;padding:10px 12px">'
       + '<div style="flex:1;min-width:0;font-size:14px;color:#12233d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (l[i].name || "未命名") + (l[i].pw ? ' \uD83D\uDD12' : '') + (on ? ' <span style="font-size:11px;color:#e8622c">当前</span>' : '') + '</div>'
       + (on ? '' : '<button onclick="accSwitch(\'' + l[i].id + '\')" style="border:0;background:#12233d;color:#fff;border-radius:7px;padding:6px 10px;font-size:12px">切换</button>')
+      + '<button onclick="viewAcc(\'' + l[i].id + '\')" style="border:0;background:#eef3f9;color:#2a4a6b;border-radius:7px;padding:6px 10px;font-size:12px">查看</button>'
       + '<button onclick="accSetPw(\'' + l[i].id + '\')" style="border:0;background:#f1f4f8;color:#5a6b80;border-radius:7px;padding:6px 10px;font-size:12px">' + (l[i].pw ? "改密" : "设密码") + '</button>'
       + '<button onclick="accRename(\'' + l[i].id + '\')" style="border:0;background:#f1f4f8;color:#5a6b80;border-radius:7px;padding:6px 10px;font-size:12px">改名</button>'
       + (l.length > 1 ? '<button onclick="accDel(\'' + l[i].id + '\')" style="border:0;background:#fdecec;color:#d9534f;border-radius:7px;padding:6px 10px;font-size:12px">删除</button>' : '')
@@ -2029,7 +2086,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "4.3";
+var CUR_VER = "4.4";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
@@ -2196,10 +2253,21 @@ function doUpdate(){
     </div>
   </div>
 </div>
+<div id="viewModal" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:140;padding:12px;overflow:auto">
+  <div style="background:#fff;border-radius:14px;max-width:560px;margin:24px auto;padding:14px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <div id="viewTitle" style="font-size:15px;font-weight:700;color:#12233d">查看数据</div>
+      <button onclick="closeView()" style="border:0;background:#f1f4f8;color:#5a6b80;border-radius:8px;padding:6px 12px;font-size:13px">关闭</button>
+    </div>
+    <div id="viewHint" style="font-size:11px;color:#8a99ab;margin-bottom:8px">只读查看，不能修改</div>
+    <div id="viewBody" style="overflow:auto;-webkit-overflow-scrolling:touch"></div>
+  </div>
+</div>
 <div id="accModal" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:130;padding:16px;overflow:auto">
   <div style="background:#fff;border-radius:14px;max-width:520px;margin:40px auto;padding:16px">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
       <div style="font-size:16px;font-weight:700;color:#12233d">账户</div>
+      <button onclick="viewAcc(\'__ALL__\')" style="border:0;background:#eef3f9;color:#2a4a6b;border-radius:8px;padding:6px 10px;font-size:12px">查看全部账户</button>
       <button onclick="closeAcc()" style="border:0;background:#f1f4f8;color:#5a6b80;border-radius:8px;padding:6px 12px;font-size:13px">关闭</button>
     </div>
     <div id="accStatus" style="font-size:11px;color:#8a99ab;margin:-4px 0 10px">未同步</div>
