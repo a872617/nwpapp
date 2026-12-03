@@ -1017,10 +1017,10 @@ function fitRemarkLines(ctx, text, maxW, sizes, maxLines){
   keep[maxLines - 1] = last + "…";
   return { lines: keep, size: size };
 }
-function drawRemark(ctx, text, x, yCenter, maxW, sizes, maxLines, color){
+function drawRemark(ctx, text, x, yCenter, maxW, sizes, maxLines, color, lhF){
   if (!text) return;
   var r = fitRemarkLines(ctx, String(text), maxW, sizes, maxLines);
-  var lh = r.size * 1.25, n = r.lines.length;
+  var lh = r.size * (lhF || 1.25), n = r.lines.length;
   ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillStyle = color;
   ctx.font = "400 " + r.size + "px 'PingFang SC','Microsoft YaHei',sans-serif";
   var y0 = yCenter - (n - 1) * lh / 2;
@@ -1047,7 +1047,7 @@ function generatePortraitImage(){
     var ink = "#000000", gray = "#7C8DA6", mauve = "#46556E", navy = "#13325C";
     var headBg = "#13325C", headTxt = "#FFFFFF", totalBg = "#DDE7F4", groupBg = "#EDF2FA";
     var grid = "#D3DEEB", rule = "#8FA3BF";
-    var fracs = [0.096, 0.068, 0.086, 0.166, 0.103, 0.481];
+    var fracs = [0.092, 0.062, 0.080, 0.158, 0.098, 0.510];
     var heads = ["日期", "班别", "机台", "实作", "结料批数", "备注"];
 
     lastCanvases = []; lastImgUrls = [];
@@ -1117,7 +1117,7 @@ function generatePortraitImage(){
           centerText(r ? cleanMachine(r.machine) : "", (xs[2] + xs[3]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
           centerText(r ? numFmt(r.real) : "", (xs[3] + xs[4]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
           centerText(r ? numFmt(r.piece) : "", (xs[4] + xs[5]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
-          drawRemark(ctx, r ? String(r.remark || "") : "", xs[5] + 5, y + ROW_H / 2 + 0.5, (MARGIN + TW - 4) - (xs[5] + 5), [8.5, 8, 7.5], 2, mauve);
+          drawRemark(ctx, r ? String(r.remark || "") : "", xs[5] + 5, y + ROW_H / 2 + 0.5, (MARGIN + TW - 4) - (xs[5] + 5), [8.5, 8, 7.5, 7, 6.5], 2, mauve, 1.25);
           hline(MARGIN, MARGIN + TW, y + ROW_H, grid);
           y += ROW_H;
         }
@@ -1180,8 +1180,8 @@ function generateImage(){
     var W = 877, H = 620, dpr = 2;
     var MARGIN = 24, GAP = 16;
     var COL_W = (W - MARGIN * 2 - GAP) / 2;
-    var TITLE_H = 84, SECTION_H = 15, GRP_H = 15, HEAD_H = 18, ROW_H = 16.5, SUB_H = 18;
-    var GROUP_GAP = 11, SLOTS = 4;
+    var TITLE_H = 72, SECTION_H = 14, GRP_H = 14, HEAD_H = 17, ROW_H = 18, SUB_H = 16;
+    var GROUP_GAP = 9, SLOTS = 4;
 
     var ink = "#000000", gray = "#7C8DA6", mauve = "#46556E", navy = "#13325C";
     var headBg = "#13325C", headTxt = "#FFFFFF";
@@ -1297,7 +1297,7 @@ function generateImage(){
             centerText(machine, (xs[2] + xs[3]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
             centerText(real, (xs[3] + xs[4]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
             centerText(piece, (xs[4] + xs[5]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
-            drawRemark(ctx, remark, rmx0, y + ROW_H / 2 + 0.5, rmx1 - rmx0, [10, 9, 8, 7.5], 1, mauve);
+            drawRemark(ctx, remark, rmx0, y + ROW_H / 2 + 0.5, rmx1 - rmx0, [8, 7.5, 7, 6.5], 2, mauve, 1.1);
 
             hline(bx, bx + COL_W, y + ROW_H, grid);
             y += ROW_H;
@@ -1770,7 +1770,7 @@ function downloadTableReport(){
     '<Style ss:ID="h"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="10" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#13325C" ss:Pattern="Solid"/></Style>' +
     '<Style ss:ID="c"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="10"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
     '<Style ss:ID="r"><Alignment ss:Horizontal="Right" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="10"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
-    '<Style ss:ID="l"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Color="#46556E"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
+    '<Style ss:ID="l"><Alignment ss:Horizontal="Left" ss:Vertical="Center" ss:WrapText="1"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Color="#46556E"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
     '<Style ss:ID="s"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Bold="1" ss:Color="#13325C"/><Interior ss:Color="#DDE7F4" ss:Pattern="Solid"/>' + BORD4 + '</Style>' +
     '<Style ss:ID="sr"><Alignment ss:Horizontal="Right" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Bold="1" ss:Color="#13325C"/><Interior ss:Color="#DDE7F4" ss:Pattern="Solid"/>' + BORD + '</Style>' +
     '<Style ss:ID="sc"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Bold="1" ss:Color="#13325C"/><Interior ss:Color="#DDE7F4" ss:Pattern="Solid"/>' + BORD + '</Style>' +
@@ -1849,7 +1849,7 @@ function downloadTableReport(){
     for (var k = 0; k < L.length; k++){
       if (L[k] === "" && R[k] === "") xml += '<Row ss:Height="12"/>';
       else {
-        var _h = 18;
+        var _h = 26;
         if (L[k].indexOf('StyleID="g"') > -1 || R[k].indexOf('StyleID="g"') > -1) _h = 16;
         else if (L[k].indexOf('StyleID="s"') > -1 || R[k].indexOf('StyleID="s"') > -1) _h = 20;
         else if (L[k].indexOf('StyleID="h"') > -1 || R[k].indexOf('StyleID="h"') > -1) _h = 20;
@@ -2931,7 +2931,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.14";
+var CUR_VER = "5.15";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
