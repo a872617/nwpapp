@@ -400,7 +400,11 @@ function accMergeIndex(json){
         changed = true;
       }
     }
-    if (changed) { accSaveList(l); try { renderAccList(); } catch(e){} }
+    if (changed) {
+      accSaveList(l);
+      try { renderAccList(); } catch(e){}
+      try { if (window.Android && Android.cloudGet) setTimeout(function(){ Android.cloudGet(curAccId()); }, 600); } catch(e){}
+    }
   } catch(e){}
 }
 function curAccId(){ return localStorage.getItem(CUR_ACC) || ""; }
@@ -2356,7 +2360,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.2";
+var CUR_VER = "5.3";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
@@ -2508,6 +2512,20 @@ function doUpdate(){
   try { refreshAccName(); } catch(e){}
   setTimeout(function(){ try { cloudPull(); } catch(e){} }, 1600);
   setTimeout(function(){ try { if (window.Android && Android.cloudGet) Android.cloudGet("__accounts"); } catch(e){} }, 1400);
+
+  /* 首次启动：先拉账户清单，再拉当前账户数据，完成后打标记 */
+  try {
+    if (!localStorage.getItem("nwp_first_sync")){
+      setTimeout(function(){
+        try { if (window.Android && Android.cloudGet){ Android.cloudGet("__accounts"); Android.cloudGet(curAccId()); } } catch(e){}
+        setTimeout(function(){
+          try { localStorage.setItem("nwp_first_sync", String(Date.now())); } catch(e){}
+          setAccStatus("已完成首次云端同步");
+          toast("首次启动：已从云端同步数据");
+        }, 2600);
+      }, 1600);
+    }
+  } catch(e){}
   try { if (window.Android && Android.checkHot) setTimeout(function(){ Android.checkHot(); }, 1200); } catch(e){}
 
 })();
