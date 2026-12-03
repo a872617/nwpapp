@@ -204,7 +204,9 @@ textarea{min-height:58px;resize:vertical}
   #tableWrap th:nth-child(6),#tableWrap td:nth-child(6){min-width:66px}
   #tableWrap th:nth-child(7),#tableWrap td:nth-child(7){display:none}
 }
-.rc-tip{display:block;text-align:right;font-size:12px;color:#93a1b3;margin-top:4px}
+.rc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:5px}
+.rc-hint{font-size:12px;color:#93a1b3;line-height:1.45;flex:1}
+.rc-tip{font-size:12px;color:#93a1b3;white-space:nowrap}
 .rc-tip.over{color:#e8622c;font-weight:700}
 .rk-mask{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px}
 .rk-box{background:#fff;border-radius:16px;width:100%;max-width:330px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.3)}
@@ -246,7 +248,7 @@ textarea{min-height:58px;resize:vertical}
           <label>实作（颗）<input id="real" type="number" inputmode="decimal"></label>
           <label>结料批数<input id="piece" type="number" inputmode="decimal"></label>
         </div>
-        <label class="wide">备注<textarea id="remark" rows="2" oninput="updRemarkCount()" placeholder="选填，例如：换料 / 停机 30 分钟"></textarea><span id="remarkCount" class="rc-tip">0 / 35 字</span></label>
+        <label class="wide">备注<textarea id="remark" rows="2" oninput="updRemarkCount()" placeholder="选填，例如：换料 / 停机 30 分钟"></textarea><span class="rc-row"><span class="rc-hint">超出 35 字会自动缩小字号</span><span id="remarkCount" class="rc-tip">0 / 35 字</span></span></label>
         <div class="fc-foot">
           <button class="btn-cancel" id="cancelBtn" style="display:none" onclick="cancelEdit()">取消</button>
           <button class="btn-submit" id="addBtn" onclick="addRecord()">提交</button>
@@ -3075,7 +3077,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.28";
+var CUR_VER = "5.29";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
