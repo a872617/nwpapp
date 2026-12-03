@@ -272,7 +272,6 @@ textarea{min-height:58px;resize:vertical}
         <button id="repModePort" onclick="setRepMode('port')" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--main);font-size:13px;font-weight:600">竖版 A4</button>
       </div>
       <div class="rep-actions">
-        <button onclick="downloadTableReport()">生成表格</button>
         <button onclick="downloadExcelXlsx()">下载 Excel</button>
         <button class="sec" onclick="shareExcelXlsx()">转发</button>
         <button class="sec" onclick="generateImage()">生成图片</button>
@@ -1963,6 +1962,61 @@ function buildXlsx(rep){
   function addRow(cells, ht){ rows.push({ cells: cells || [], ht: ht || 18 }); }
   var period = rep.allDates.length ? (fmtMD(rep.allDates[0]) + "–" + fmtMD(rep.allDates[rep.allDates.length - 1])) : "";
 
+  var PORT = (REP_MODE === "port");
+  var breaks = [];
+
+  if (PORT){
+    /* ===== 竖版：单列 6 表列，白4/夜4 交替，每页 4 组 ===== */
+    merges.push("A1:C1", "D1:F1");
+    addRow([cell("A", "机台实作明细", "s", 1), cell("D", "MACHINE OUTPUT REPORT", "s", 2)], 30);
+    merges.push("A2:F2");
+    addRow([cell("A", "统计周期 " + period + "　实作：颗 ｜ 结料：批　共 " + rep.calendar.length + " 天", "s", 3)], 16);
+    merges.push("A3:F3");
+    addRow([cell("A", "", "s", 5)], 6);
+
+    var seq = [];
+    rep.groups.forEach(function(b){ seq.push({ name: "白班", block: b }); seq.push({ name: "夜班", block: b }); });
+    var ppages = [], PG = 4;
+    for (var qi = 0; qi < seq.length; qi += PG) ppages.push(seq.slice(qi, qi + PG));
+    var HDp = ["日期", "班别", "机台", "实作", "结料批数", "备注"];
+
+    ppages.forEach(function(pg, pgi){
+      pg.forEach(function(item, gi){
+        var rn = rows.length + 1;
+        var block = item.block;
+        var rng = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + " – " + fmtMD(block[block.length - 1]);
+        merges.push("A" + rn + ":F" + rn);
+        addRow([cell("A", rng + " ｜ " + item.name + " 4 天", "s", 7)], 18);
+
+        var hc = [];
+        ["A", "B", "C", "D", "E", "F"].forEach(function(L, i){ hc.push(cell(L, HDp[i], "s", 8)); });
+        addRow(hc, 20);
+
+        var map = rep.dayMap[item.name] || {};
+        var sR = 0, sP = 0;
+        for (var di = 0; di < 4; di++){
+          var date = block[di] || null;
+          var r = date ? map[date] : null;
+          if (r){ sR += Number(r.real) || 0; sP += Number(r.piece) || 0; }
+          addRow([
+            cell("A", date ? fmtMD(date) : "", "s", 9),
+            cell("B", r ? (r.shift || "A") : "", "s", 9),
+            cell("C", r ? cleanMachine(r.machine) : "", "s", 9),
+            cell("D", r ? (Number(r.real) || 0) : "", r ? "n" : "s", r ? 14 : 9),
+            cell("E", r ? (Number(r.piece) || 0) : "", r ? "n" : "s", r ? 14 : 9),
+            cell("F", r ? (r.remark || "") : "", "s", 16)
+          ], 30);
+        }
+
+        var rs2 = rows.length + 1;
+        merges.push("A" + rs2 + ":C" + rs2);
+        addRow([cell("A", subSumShort(block), "s", 12), cell("D", sR, "n", 15), cell("E", sP, "n", 15), cell("F", "", "s", 12)], 20);
+        if (gi < pg.length - 1) addRow([], 10);
+      });
+      if (pgi < ppages.length - 1) breaks.push(rows.length);
+    });
+  } else {
+
   merges.push("A1:C1", "D1:F1", "H1:M1");
   addRow([cell("A", "机台实作明细", "s", 1), cell("D", "MACHINE OUTPUT REPORT", "s", 2), cell("H", "共 " + rep.calendar.length + " 天 ｜ 白班 / 夜班", "s", 3)], 30);
   merges.push("H2:M2");
@@ -1974,7 +2028,6 @@ function buildXlsx(rep){
 
   var pages = [];
   for (var pi = 0; pi < rep.groups.length; pi += PAGE_GROUPS) pages.push(rep.groups.slice(pi, pi + PAGE_GROUPS));
-  var breaks = [];
   var HD = ["日期", "班别", "机台", "实作", "结料批数", "备注"];
 
   pages.forEach(function(pg, pgi){
@@ -2020,6 +2073,8 @@ function buildXlsx(rep){
     if (pgi < pages.length - 1) breaks.push(rows.length);
   });
 
+  }
+
   var sheetRows = rows.map(function(row, ri){
     var rn = ri + 1;
     var cs = row.cells.map(function(c){
@@ -2039,16 +2094,20 @@ function buildXlsx(rep){
   var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
     '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
-    '<cols><col min="1" max="1" width="9" customWidth="1"/><col min="2" max="2" width="5" customWidth="1"/>' +
-    '<col min="3" max="3" width="9" customWidth="1"/><col min="4" max="4" width="11" customWidth="1"/>' +
-    '<col min="5" max="5" width="9" customWidth="1"/><col min="6" max="6" width="26" customWidth="1"/>' +
-    '<col min="7" max="7" width="2" customWidth="1"/>' +
-    '<col min="8" max="8" width="9" customWidth="1"/><col min="9" max="9" width="5" customWidth="1"/>' +
-    '<col min="10" max="10" width="9" customWidth="1"/><col min="11" max="11" width="11" customWidth="1"/>' +
-    '<col min="12" max="12" width="9" customWidth="1"/><col min="13" max="13" width="26" customWidth="1"/></cols>' +
+    (PORT
+      ? '<cols><col min="1" max="1" width="9.5" customWidth="1"/><col min="2" max="2" width="5.5" customWidth="1"/>' +
+        '<col min="3" max="3" width="8" customWidth="1"/><col min="4" max="4" width="10" customWidth="1"/>' +
+        '<col min="5" max="5" width="9" customWidth="1"/><col min="6" max="6" width="34" customWidth="1"/></cols>'
+      : '<cols><col min="1" max="1" width="9" customWidth="1"/><col min="2" max="2" width="5" customWidth="1"/>' +
+        '<col min="3" max="3" width="9" customWidth="1"/><col min="4" max="4" width="11" customWidth="1"/>' +
+        '<col min="5" max="5" width="9" customWidth="1"/><col min="6" max="6" width="26" customWidth="1"/>' +
+        '<col min="7" max="7" width="2" customWidth="1"/>' +
+        '<col min="8" max="8" width="9" customWidth="1"/><col min="9" max="9" width="5" customWidth="1"/>' +
+        '<col min="10" max="10" width="9" customWidth="1"/><col min="11" max="11" width="11" customWidth="1"/>' +
+        '<col min="12" max="12" width="9" customWidth="1"/><col min="13" max="13" width="26" customWidth="1"/></cols>') +
     '<sheetData>' + sheetRows + '</sheetData>' + mergeXml + breakXml +
     '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>' +
-    '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' +
+    '<pageSetup paperSize="9" orientation="' + (PORT ? "portrait" : "landscape") + '" fitToWidth="1" fitToHeight="0"/>' +
     '</worksheet>';
 
   var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -2074,7 +2133,7 @@ function buildXlsx(rep){
     '<top style="thin"><color rgb="FFD3DEEB"/></top><bottom style="thin"><color rgb="FFD3DEEB"/></bottom>' +
     '</border><border><bottom style="medium"><color rgb="FF8FA3BF"/></bottom></border></borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="16">' +
+    '<cellXfs count="17">' +
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
     '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment horizontal="left" vertical="center"/></xf>' +
     '<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment horizontal="left" vertical="center"/></xf>' +
@@ -2091,6 +2150,7 @@ function buildXlsx(rep){
     '<xf numFmtId="164" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1"><alignment horizontal="right" vertical="center"/></xf>' +
     '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyNumberFormat="1"><alignment horizontal="center" vertical="center"/></xf>' +
     '<xf numFmtId="164" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
     '</cellXfs>' +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
     '</styleSheet>';
@@ -2931,7 +2991,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.15";
+var CUR_VER = "5.16";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
