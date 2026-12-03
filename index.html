@@ -2549,10 +2549,6 @@ var qrcode = function() {
           <div id="backupList"></div>
           <button class="btn danger" onclick="clearAll()">清空全部记录</button>
           <button class="btn sec" id="updBtn" onclick="checkUpdate(false)">检查更新</button>
-<div style="display:flex;gap:8px;margin-top:8px">
-<input id="hotUrlIn" placeholder="更新地址（留空=用Gitee默认）" style="flex:1;min-width:0;padding:9px 10px;border:1px solid #d5dde8;border-radius:8px;font-size:12px">
-<button class="btn sec" style="width:96px;flex:none;margin:0" onclick="saveHotUrl()">保存更新</button>
-</div>
 <div id="hotLog" style="display:none;margin-top:8px;padding:8px;background:#0f172a;color:#9fe6a0;font:11px/1.5 ui-monospace,monospace;border-radius:8px;max-height:170px;overflow:auto;white-space:pre-wrap;word-break:break-all"></div>
         </div>
       </details>
@@ -4312,7 +4308,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "2.9";
+var CUR_VER = "3.0";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
@@ -4437,7 +4433,6 @@ function doUpdate(){
   renderBackupSelect();
   var ub = document.getElementById("updBtn");
   if (ub) ub.textContent = "检查更新（当前 " + CUR_VER + "）";
-  try { if (typeof loadHotUrl === "function") loadHotUrl(); } catch(e){}
   try { if (window.Android && Android.checkHot) setTimeout(function(){ Android.checkHot(); }, 1200); } catch(e){}
 
 })();
