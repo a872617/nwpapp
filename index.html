@@ -1605,6 +1605,66 @@ function fmtTime(ts){
 }
 
 
+/* ===== 通用输入弹窗 ===== */
+var _askCb = null;
+function openAsk(title, fields, cb){
+  _askCb = cb;
+  document.getElementById("askTitle").textContent = title;
+  document.getElementById("askErr").textContent = "";
+  document.getElementById("askFields").innerHTML = fields.map(function(f, i){
+    return '<input id="askF' + i + '" type="' + (f.type || "text") + '" placeholder="' + (f.placeholder || "") + '" value="' + (f.value || "").replace(/"/g, "&quot;") + '" style="padding:11px;border:1px solid #d5dde8;border-radius:9px;font-size:14px;width:100%;box-sizing:border-box">';
+  }).join("");
+  document.getElementById("askModal").style.display = "block";
+  setTimeout(function(){ var e = document.getElementById("askF0"); if (e) e.focus(); }, 120);
+}
+function closeAsk(){ document.getElementById("askModal").style.display = "none"; _askCb = null; }
+function askOk(){
+  var cb = _askCb; if (!cb) { closeAsk(); return; }
+  var vals = [], i = 0, e;
+  while ((e = document.getElementById("askF" + i))) { vals.push(e.value); i++; }
+  var ret = cb(vals);
+  if (ret !== false) closeAsk();
+  else document.getElementById("askErr").textContent = "输入不正确，请重试";
+}
+function pwHash(t){
+  var h = 5381, s = "nwp|" + t;
+  for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return "p" + h.toString(36);
+}
+function accById(id){
+  var l = accList();
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
+  return null;
+}
+function doSwitch(id){
+  localStorage.setItem(CUR_ACC, id);
+  refreshAccName();
+  renderAccList();
+  render();
+  toast("已切换到 " + ((curAcc() || {}).name || ""));
+  setAccStatus("正在从云端同步…");
+  cloudPull();
+  closeAcc();
+}
+function accSetPw(id){
+  var a = accById(id); if (!a) return;
+  var has = !!a.pw;
+  openAsk(has ? "修改密码 / 取消密码" : "为「" + a.name + "」设置密码", [
+    { type: "password", placeholder: has ? "当前密码" : "新密码（留空=不设密码）" },
+    { type: "password", placeholder: "再输一次确认" }
+  ], function(v){
+    var l = accList(), t = accById(id);
+    var cur = v[0] || "", cf = v[1] || "";
+    if (has && pwHash(cur) !== t.pw) return false;
+    if (cur !== cf) { document.getElementById("askErr").textContent = "两次输入不一致"; return false; }
+    if (!cur) { delete t.pw; }
+    else { t.pw = pwHash(cur); }
+    accSaveList(l);
+    renderAccList();
+    toast(cur ? "密码已保存" : "已取消密码");
+  });
+}
+
 /* ===== 账户界面 ===== */
 function refreshAccName(){
   try {
@@ -1626,8 +1686,9 @@ function renderAccList(){
   for (var i = 0; i < l.length; i++){
     var on = l[i].id === cur;
     h += '<div style="display:flex;align-items:center;gap:8px;border:1px solid ' + (on ? "#e8622c" : "#e2e8f0") + ';background:' + (on ? "#fff6f1" : "#fff") + ';border-radius:10px;padding:10px 12px">'
-      + '<div style="flex:1;min-width:0;font-size:14px;color:#12233d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (l[i].name || "未命名") + (on ? ' <span style="font-size:11px;color:#e8622c">当前</span>' : '') + '</div>'
+      + '<div style="flex:1;min-width:0;font-size:14px;color:#12233d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (l[i].name || "未命名") + (l[i].pw ? ' \uD83D\uDD12' : '') + (on ? ' <span style="font-size:11px;color:#e8622c">当前</span>' : '') + '</div>'
       + (on ? '' : '<button onclick="accSwitch(\'' + l[i].id + '\')" style="border:0;background:#12233d;color:#fff;border-radius:7px;padding:6px 10px;font-size:12px">切换</button>')
+      + '<button onclick="accSetPw(\'' + l[i].id + '\')" style="border:0;background:#f1f4f8;color:#5a6b80;border-radius:7px;padding:6px 10px;font-size:12px">' + (l[i].pw ? "改密" : "设密码") + '</button>'
       + '<button onclick="accRename(\'' + l[i].id + '\')" style="border:0;background:#f1f4f8;color:#5a6b80;border-radius:7px;padding:6px 10px;font-size:12px">改名</button>'
       + (l.length > 1 ? '<button onclick="accDel(\'' + l[i].id + '\')" style="border:0;background:#fdecec;color:#d9534f;border-radius:7px;padding:6px 10px;font-size:12px">删除</button>' : '')
       + '</div>';
@@ -1636,14 +1697,15 @@ function renderAccList(){
 }
 function accSwitch(id){
   if (id === curAccId()) { closeAcc(); return; }
-  localStorage.setItem(CUR_ACC, id);
-  refreshAccName();
-  renderAccList();
-  render();
-  toast("已切换到 " + ((curAcc() || {}).name || ""));
-  setAccStatus("正在从云端同步…");
-  cloudPull();
-  closeAcc();
+  var a = accById(id);
+  if (a && a.pw){
+    openAsk("切换到「" + a.name + "」", [{ type: "password", placeholder: "请输入密码" }], function(v){
+      if (pwHash(v[0] || "") !== a.pw) return false;
+      doSwitch(id);
+    });
+    return;
+  }
+  doSwitch(id);
 }
 function accNew(){
   var el = document.getElementById("accNewName");
@@ -1663,10 +1725,17 @@ function accRename(id){
   var l = accList(), t = null;
   for (var i = 0; i < l.length; i++) if (l[i].id === id) t = l[i];
   if (!t) return;
-  var n = prompt("新的账户名称", t.name);
-  if (n === null) return;
-  n = n.trim();
-  if (!n) return;
+  openAsk("修改账户名称", [{ placeholder: "新的账户名称", value: t.name }], function(v){
+    var n = (v[0] || "").trim();
+    if (!n) { document.getElementById("askErr").textContent = "名称不能为空"; return false; }
+    doRename(id, n);
+  });
+  return;
+}
+function doRename(id, n){
+  var l = accList(), t = null;
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) t = l[i];
+  if (!t) return;
   var oldId = t.id, newId = accIdOf(n);
   var clash = false;
   for (var j = 0; j < l.length; j++) if (l[j] !== t && l[j].id === newId) clash = true;
@@ -1960,7 +2029,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "4.2";
+var CUR_VER = "4.3";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
@@ -2116,6 +2185,17 @@ function doUpdate(){
 </script>
 <script src="bridge.js"></script>
 
+<div id="askModal" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:150;padding:16px;overflow:auto">
+  <div style="background:#fff;border-radius:14px;max-width:460px;margin:40px auto;padding:16px">
+    <div id="askTitle" style="font-size:16px;font-weight:700;color:#12233d;margin-bottom:12px">请输入</div>
+    <div id="askFields" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div id="askErr" style="color:#d9534f;font-size:12px;margin-top:8px;min-height:14px"></div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button onclick="closeAsk()" style="flex:1;border:1px solid #d5dde8;background:#fff;color:#5a6b80;border-radius:9px;padding:11px;font-size:14px">取消</button>
+      <button onclick="askOk()" style="flex:1;border:0;background:#e8622c;color:#fff;border-radius:9px;padding:11px;font-size:14px;font-weight:600">确定</button>
+    </div>
+  </div>
+</div>
 <div id="accModal" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:130;padding:16px;overflow:auto">
   <div style="background:#fff;border-radius:14px;max-width:520px;margin:40px auto;padding:16px">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
