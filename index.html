@@ -17,6 +17,7 @@ body{background:var(--bg);padding-bottom:76px;overflow-x:hidden}
 /* 顶部 appbar */
 .appbar{position:sticky;top:0;z-index:30;background:var(--main);display:flex;align-items:center;justify-content:space-between;padding:14px 16px}
 .appbar button{background:none;border:none;color:#fff;font-size:22px;line-height:1;cursor:pointer;width:36px;height:36px;display:flex;align-items:center;justify-content:center}
+.ab-avatar{background:#fff !important;color:#12233d !important;width:32px !important;height:32px !important;border-radius:50% !important;font-size:15px !important;font-weight:700 !important;line-height:32px !important;padding:0 !important;overflow:hidden}
 .appbar h1{color:#fff;font-size:18px;font-weight:700;letter-spacing:1px}
 .ab-hist{border:1.5px solid rgba(255,255,255,.55);border-radius:50%!important;font-size:16px!important}
 
@@ -2506,7 +2507,7 @@ var qrcode = function() {
   <header class="appbar">
     <button class="ab-back" onclick="switchTab('input')">‹</button>
     <h1>机台台账</h1>
-    <button class="ab-hist" onclick="switchTab('history')" title="历史">◷</button>
+    <button class="ab-avatar" id="accAvBtn" onclick="openAcc()" title="账户">默</button>
   </header>
 
   <div class="actions">
@@ -2540,9 +2541,7 @@ var qrcode = function() {
         <div class="more-body">
           <label>备份名（选填）</label>
           <input id="backupName" type="text" placeholder="例如：12月2日交接前">
-          <button class="btn sec" onclick="openAcc()">当前账户：<span id="accNameTxt">默认</span></button>
-<div id="accStatus" style="text-align:center;font-size:11px;color:#8a99ab;margin:-4px 0 10px">未同步</div>
-<button class="btn sec" onclick="createBackup()">备份记录</button>
+          <button class="btn sec" onclick="createBackup()">备份记录</button>
           <button class="btn sec" onclick="openShareQR()">生成互通二维码</button>
           <button class="btn sec" onclick="openShareImport()">扫码 / 粘贴互通码</button>
           <label>恢复选择</label>
@@ -2577,8 +2576,8 @@ var qrcode = function() {
 </div>
 
 <nav class="tabs">
-  <button class="tab" data-tab="input" onclick="switchTab('input')"><i>⊕</i><span>录入</span></button>
-  <button class="tab on" data-tab="history" onclick="switchTab('history')"><i>▤</i><span>历史</span></button>
+  <button class="tab on" data-tab="input" onclick="switchTab('input')"><i>⊕</i><span>录入</span></button>
+  <button class="tab" data-tab="history" onclick="switchTab('history')"><i>▤</i><span>历史</span></button>
   <button class="tab" data-tab="report" onclick="switchTab('report')"><i>◉</i><span>报表</span></button>
 </nav>
 
@@ -4141,8 +4140,9 @@ function fmtTime(ts){
 function refreshAccName(){
   try {
     var a = curAcc();
-    var el = document.getElementById("accNameTxt");
-    if (el) el.textContent = a ? a.name : "默认";
+    var nm = (a && a.name) ? a.name : "默认";
+    var el = document.getElementById("accAvBtn");
+    if (el) { el.textContent = nm.trim().charAt(0).toUpperCase(); el.title = "账户：" + nm; }
   } catch(e){}
 }
 function openAcc(){
@@ -4475,7 +4475,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "3.7";
+var CUR_VER = "3.8";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
@@ -4620,6 +4620,7 @@ function doUpdate(){
   render();
   renderGroups();
   renderBackupSelect();
+  switchTab("input");
   var ub = document.getElementById("updBtn");
   if (ub) ub.textContent = "检查更新（当前 " + CUR_VER + "）";
   try { refreshAccName(); } catch(e){}
@@ -4636,6 +4637,7 @@ function doUpdate(){
       <div style="font-size:16px;font-weight:700;color:#12233d">账户</div>
       <button onclick="closeAcc()" style="border:0;background:#f1f4f8;color:#5a6b80;border-radius:8px;padding:6px 12px;font-size:13px">关闭</button>
     </div>
+    <div id="accStatus" style="font-size:11px;color:#8a99ab;margin:-4px 0 10px">未同步</div>
     <div id="accListBox" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px"></div>
     <div style="display:flex;gap:8px">
       <input id="accNewName" placeholder="新账户名称，如 张三" style="flex:1;min-width:0;padding:10px;border:1px solid #d5dde8;border-radius:8px;font-size:14px">
