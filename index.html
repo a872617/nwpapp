@@ -357,7 +357,39 @@ function accList(){
   try { var a = JSON.parse(localStorage.getItem(ACC_KEY) || "[]"); return Object.prototype.toString.call(a) === "[object Array]" ? a : []; }
   catch(e){ return []; }
 }
-function accSaveList(a){ try { localStorage.setItem(ACC_KEY, JSON.stringify(a)); } catch(e){} }
+function accSaveList(a){
+  try { localStorage.setItem(ACC_KEY, JSON.stringify(a)); } catch(e){}
+  try { accPushIndex(); } catch(e){}
+}
+var _accIdxBusy = false;
+function accPushIndex(){
+  try {
+    if (!window.Android || !Android.cloudPut || _accIdxBusy) return;
+    _accIdxBusy = true;
+    var list = accList().map(function(a){ return { id: a.id, name: a.name }; });
+    setTimeout(function(){
+      try { Android.cloudPut("__accounts", JSON.stringify({ v: 1, ts: Date.now(), list: list })); } catch(e){}
+      _accIdxBusy = false;
+    }, 400);
+  } catch(e){ _accIdxBusy = false; }
+}
+function accMergeIndex(json){
+  try {
+    var d = JSON.parse(json);
+    if (!d || !d.list || !d.list.length) return;
+    var l = accList(), have = {}, changed = false;
+    for (var i = 0; i < l.length; i++) have[l[i].id] = true;
+    for (var j = 0; j < d.list.length; j++){
+      var r = d.list[j];
+      if (!r || !r.id || !r.name) continue;
+      if (have[r.id]) continue;
+      l.push({ id: r.id, name: r.name });
+      have[r.id] = true;
+      changed = true;
+    }
+    if (changed) accSaveList(l);
+  } catch(e){}
+}
 function curAccId(){ return localStorage.getItem(CUR_ACC) || ""; }
 function curAcc(){
   var id = curAccId(), l = accList();
@@ -426,6 +458,7 @@ function cloudPull(silent){
 }
 window.__onCloudPut = function(id, ok, msg){
   try {
+    if (id === "__accounts") return;
     if (id !== curAccId()) return;
     if (ok) { setAccStatus("已同步 " + new Date().toTimeString().slice(0,5)); }
     else { setAccStatus("同步失败：" + (msg || "网络异常")); }
@@ -433,6 +466,7 @@ window.__onCloudPut = function(id, ok, msg){
 };
 window.__onCloudGet = function(id, json, msg){
   try {
+    if (id === "__accounts") { if (json) accMergeIndex(json); return; }
     if (id !== curAccId()) return;
     if (!json) { setAccStatus("云端暂无数据"); return; }
     var d = JSON.parse(json);
@@ -1745,6 +1779,7 @@ function refreshAccName(){
   } catch(e){}
 }
 function openAcc(){
+  try { if (window.Android && Android.cloudGet) Android.cloudGet("__accounts"); } catch(e){}
   renderAccList();
   document.getElementById("accModal").style.display = "block";
 }
@@ -2100,7 +2135,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "4.5";
+var CUR_VER = "4.6";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
@@ -2250,6 +2285,7 @@ function doUpdate(){
   if (ub) ub.textContent = "检查更新（当前 " + CUR_VER + "）";
   try { refreshAccName(); } catch(e){}
   setTimeout(function(){ try { cloudPull(); } catch(e){} }, 1600);
+  setTimeout(function(){ try { if (window.Android && Android.cloudGet) Android.cloudGet("__accounts"); } catch(e){} }, 1400);
   try { if (window.Android && Android.checkHot) setTimeout(function(){ Android.checkHot(); }, 1200); } catch(e){}
 
 })();
