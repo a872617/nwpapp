@@ -1617,10 +1617,14 @@ function shortRange(a, b) {
 }
 /* 小计行的紧凑文本：同月省略重复月份，跨月保留完整，确保不挤到数值列 */
 /* 优先用大字号占满两行，两行放不下才降字号。cap = 单行可容纳汉字数（列宽 34） */
-function remarkStyle(len, portrait){
-  var caps = portrait ? [[9, 40], [8, 46], [7, 52], [6.5, 56]] : [[9, 25], [8, 56], [7, 64]];
-  for (var i = 0; i < caps.length; i++){ if (len <= caps[i][1]) return (caps[i][0] === 9 ? 16 : (caps[i][0] === 8 ? 17 : (caps[i][0] === 7 ? 18 : 19))); }
-  return portrait ? 19 : 18;
+function remarkStyle(len, portrait, maxPt){
+  var mx = maxPt || 9;
+  var caps = [[9, 40], [8, 46], [7, 52], [6.5, 56]];
+  for (var i = 0; i < caps.length; i++){
+    if (caps[i][0] > mx) continue;
+    if (len <= caps[i][1]) return (caps[i][0] === 9 ? 16 : (caps[i][0] === 8 ? 17 : (caps[i][0] === 7 ? 18 : 19)));
+  }
+  return 19;
 }
 function subSumShort(block) {
   if (!block || !block[0] || !block[block.length - 1]) return "小计";
@@ -2032,6 +2036,10 @@ function buildXlsx(rep){
   addRow([cell("A", "白班", "s", 4), cell("B", "SHIFT A / DAY", "s", 6), cell("H", "夜班", "s", 4), cell("I", "SHIFT B / NIGHT", "s", 6)], 14);
 
   var pages = [], PGX = 4;   /* 横版 A4 一页 4 组（16 天） */
+  var gPage = Math.min(PGX, rep.groups.length) || 1;
+  var ROW_MAX = Math.min(28, Math.floor((537 - 50 - gPage * 41) / (gPage * 4)));
+  if (ROW_MAX < 16) ROW_MAX = 16;
+  var ROW_PT = ROW_MAX >= 24 ? 9 : (ROW_MAX >= 20 ? 8 : 7);
   for (var pi = 0; pi < rep.groups.length; pi += PGX) pages.push(rep.groups.slice(pi, pi + PGX));
   var HD = ["日期", "班别", "机台", "实作", "结料批数", "备注"];
 
@@ -2061,12 +2069,12 @@ function buildXlsx(rep){
           dc.push(cell(cols[2], r ? cleanMachine(r.machine) : "", "s", 9));
           dc.push(cell(cols[3], r ? (Number(r.real) || 0) : "", r ? "n" : "s", r ? 14 : 9));
           dc.push(cell(cols[4], r ? (Number(r.piece) || 0) : "", r ? "n" : "s", r ? 14 : 9));
-          dc.push(cell(cols[5], r ? (r.remark || "") : "", "s", remarkStyle((r ? (r.remark || "") : "").length, false)));
+          dc.push(cell(cols[5], r ? (r.remark || "") : "", "s", remarkStyle((r ? (r.remark || "") : "").length, false, ROW_PT)));
         });
         for (var k2 = 0; k2 < dc.length; k2++){ if (dc[k2].c.charAt(0) === "F" || dc[k2].c.charAt(0) === "M"){ var rl = String(dc[k2].v || "").length; if (rl > blockMax) blockMax = rl; } }
         dayRows.push(dc);
       }
-      var rh = 20;
+      var rh = ROW_MAX;
       dayRows.forEach(function(dr){ addRow(dr, rh); });
 
       var rs = rows.length + 1;
@@ -3006,7 +3014,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.23";
+var CUR_VER = "5.24";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
