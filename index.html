@@ -374,7 +374,7 @@ function accPushIndex(){
   try {
     if (!window.Android || !Android.cloudPut || _accIdxBusy) return;
     _accIdxBusy = true;
-    var list = accList().map(function(a){ return { id: a.id, name: a.name }; });
+    var list = accList().map(function(a){ return { id: a.id, name: a.name, pw: a.pw || "", pwTs: a.pwTs || 0 }; });
     setTimeout(function(){
       try { Android.cloudPut("__accounts", JSON.stringify({ v: 1, ts: Date.now(), list: list })); } catch(e){}
       _accIdxBusy = false;
@@ -385,15 +385,20 @@ function accMergeIndex(json){
   try {
     var d = JSON.parse(json);
     if (!d || !d.list || !d.list.length) return;
-    var l = accList(), have = {}, changed = false;
-    for (var i = 0; i < l.length; i++) have[l[i].id] = true;
+    var l = accList(), changed = false;
+    function find(id){ for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
     for (var j = 0; j < d.list.length; j++){
       var r = d.list[j];
       if (!r || !r.id || !r.name) continue;
-      if (have[r.id]) continue;
-      l.push({ id: r.id, name: r.name });
-      have[r.id] = true;
-      changed = true;
+      var t = find(r.id);
+      if (!t){ l.push({ id: r.id, name: r.name, pw: r.pw || "", pwTs: r.pwTs || 0 }); changed = true; continue; }
+      /* 密码以时间戳更新的为准：云端更新就覆盖本地，本地更新则不回退 */
+      var rTs = Number(r.pwTs) || 0, lTs = Number(t.pwTs) || 0;
+      if (rTs > lTs){
+        t.pw = r.pw || "";
+        t.pwTs = rTs;
+        changed = true;
+      }
     }
     if (changed) accSaveList(l);
   } catch(e){}
@@ -1891,6 +1896,7 @@ function accSetPw(id){
     if (cur !== cf) { document.getElementById("askErr").textContent = "两次输入不一致"; return false; }
     if (!cur) { delete t.pw; }
     else { t.pw = pwHash(cur); }
+    t.pwTs = Date.now();
     accSaveList(l);
     renderAccList();
     toast(cur ? "密码已保存" : "已取消密码");
@@ -2350,7 +2356,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.1";
+var CUR_VER = "5.2";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
