@@ -598,7 +598,12 @@ function mergeMainList(localMain, localTrash, remoteMain, remoteTrash, remoteTs)
   (remoteMain || []).forEach(function(r){ put(r, remoteTs); });
   (localMain || []).forEach(function(r){ put(r, remoteTs); });
   var out = [];
-  for (k in map) if (Object.prototype.hasOwnProperty.call(map, k)) out.push(map[k].r);
+  for (k in map) if (Object.prototype.hasOwnProperty.call(map, k)){
+    var rec = map[k].r;
+    /* 老记录没有 updatedAt：用兜底时间补上，合并结果自愈，回推后云端也齐整 */
+    if (rec && rec.updatedAt == null) rec = Object.assign({}, rec, { updatedAt: map[k].ts });
+    out.push(rec);
+  }
   return out;
 }
 function mergeSnapList(a, b){
@@ -2689,7 +2694,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.9";
+var CUR_VER = "5.10";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
