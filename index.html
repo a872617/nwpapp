@@ -1717,7 +1717,21 @@ function viewAcc(id){
     h += '</tbody></table>';
     document.getElementById("viewBody").innerHTML = h;
   }
+  window.__viewTarget = all ? null : id;
+  var ft = document.getElementById("viewFoot");
+  if (ft) {
+    ft.style.display = (!all && id !== curAccId()) ? "flex" : "none";
+    var b = ft.querySelector("button"), a = accById(id);
+    if (b) b.textContent = (a && a.pw) ? "输入密码进入并编辑" : "进入该账户编辑";
+  }
   document.getElementById("viewModal").style.display = "block";
+}
+function viewEnterEdit(){
+  var id = window.__viewTarget;
+  if (!id) return;
+  closeView();
+  closeAcc();
+  accSwitch(id);
 }
 function closeView(){ document.getElementById("viewModal").style.display = "none"; }
 
@@ -2086,7 +2100,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "4.4";
+var CUR_VER = "4.5";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
@@ -2261,6 +2275,9 @@ function doUpdate(){
     </div>
     <div id="viewHint" style="font-size:11px;color:#8a99ab;margin-bottom:8px">只读查看，不能修改</div>
     <div id="viewBody" style="overflow:auto;-webkit-overflow-scrolling:touch"></div>
+    <div id="viewFoot" style="display:none;gap:8px;margin-top:10px">
+      <button onclick="viewEnterEdit()" style="flex:1;border:0;background:#e8622c;color:#fff;border-radius:9px;padding:11px;font-size:14px;font-weight:600">输入密码进入并编辑</button>
+    </div>
   </div>
 </div>
 <div id="accModal" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:130;padding:16px;overflow:auto">
