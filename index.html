@@ -1683,13 +1683,13 @@ function doSwitch(id){
 function accSetPw(id){
   var a = accById(id); if (!a) return;
   var has = !!a.pw;
-  openAsk(has ? "修改密码 / 取消密码" : "为「" + a.name + "」设置密码", [
+  openAsk(has ? "修改或取消密码" : "为「" + a.name + "」设置密码", [
     { type: "password", placeholder: has ? "当前密码" : "新密码（留空=不设密码）" },
     { type: "password", placeholder: "再输一次确认" }
   ], function(v){
     var l = accList(), t = accById(id);
     var cur = v[0] || "", cf = v[1] || "";
-    if (has && pwHash(cur) !== t.pw) return false;
+    if (has && pwHash(cur) !== t.pw) { document.getElementById("askErr").textContent = "当前密码不对"; return false; }
     if (cur !== cf) { document.getElementById("askErr").textContent = "两次输入不一致"; return false; }
     if (!cur) { delete t.pw; }
     else { t.pw = pwHash(cur); }
@@ -1788,15 +1788,21 @@ function renderAccList(){
   var box = document.getElementById("accListBox");
   if (!box) return;
   var l = accList(), cur = curAccId(), h = "";
+  var pill = 'border:0;border-radius:7px;padding:6px 10px;font-size:12px;';
   for (var i = 0; i < l.length; i++){
     var on = l[i].id === cur;
-    h += '<div style="display:flex;align-items:center;gap:8px;border:1px solid ' + (on ? "#e8622c" : "#e2e8f0") + ';background:' + (on ? "#fff6f1" : "#fff") + ';border-radius:10px;padding:10px 12px">'
-      + '<div style="flex:1;min-width:0;font-size:14px;color:#12233d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (l[i].name || "未命名") + (l[i].pw ? ' \uD83D\uDD12' : '') + (on ? ' <span style="font-size:11px;color:#e8622c">当前</span>' : '') + '</div>'
-      + (on ? '' : '<button onclick="accSwitch(\'' + l[i].id + '\')" style="border:0;background:#12233d;color:#fff;border-radius:7px;padding:6px 10px;font-size:12px">切换</button>')
-      + '<button onclick="viewAcc(\'' + l[i].id + '\')" style="border:0;background:#eef3f9;color:#2a4a6b;border-radius:7px;padding:6px 10px;font-size:12px">查看</button>'
-      + '<button onclick="accSetPw(\'' + l[i].id + '\')" style="border:0;background:#f1f4f8;color:#5a6b80;border-radius:7px;padding:6px 10px;font-size:12px">' + (l[i].pw ? "改密" : "设密码") + '</button>'
-      + '<button onclick="accRename(\'' + l[i].id + '\')" style="border:0;background:#f1f4f8;color:#5a6b80;border-radius:7px;padding:6px 10px;font-size:12px">改名</button>'
-      + (l.length > 1 ? '<button onclick="accDel(\'' + l[i].id + '\')" style="border:0;background:#fdecec;color:#d9534f;border-radius:7px;padding:6px 10px;font-size:12px">删除</button>' : '')
+    h += '<div style="border:1px solid ' + (on ? "#e8622c" : "#e2e8f0") + ';background:' + (on ? "#fff6f1" : "#fff") + ';border-radius:10px;padding:10px 12px">'
+      + '<div style="display:flex;align-items:center;gap:8px">'
+      +   '<div style="flex:1;min-width:0;font-size:14px;font-weight:600;color:#12233d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (l[i].name || "未命名")
+      +     (on ? ' <span style="font-size:11px;font-weight:400;color:#e8622c">当前</span>' : '') + '</div>'
+      +   (on ? '' : '<button onclick="accSwitch(\'' + l[i].id + '\')" style="' + pill + 'background:#12233d;color:#fff">切换</button>')
+      + '</div>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'
+      +   '<button onclick="accSetPw(\'' + l[i].id + '\')" style="' + pill + 'background:' + (l[i].pw ? "#e8f5ec;color:#1f7a44" : "#f1f4f8;color:#5a6b80") + '">' + (l[i].pw ? "已设置密码" : "设置密码") + '</button>'
+      +   '<button onclick="viewAcc(\'' + l[i].id + '\')" style="' + pill + 'background:#eef3f9;color:#2a4a6b">查看数据</button>'
+      +   '<button onclick="accRename(\'' + l[i].id + '\')" style="' + pill + 'background:#f1f4f8;color:#5a6b80">改名</button>'
+      +   (l.length > 1 ? '<button onclick="accDel(\'' + l[i].id + '\')" style="' + pill + 'background:#fdecec;color:#d9534f">删除</button>' : '')
+      + '</div>'
       + '</div>';
   }
   box.innerHTML = h;
@@ -2135,7 +2141,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "4.6";
+var CUR_VER = "4.7";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
