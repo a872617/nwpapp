@@ -253,6 +253,7 @@ textarea{min-height:58px;resize:vertical}
           <div id="backupList"></div>
           <button class="btn danger" onclick="clearAll()">清空全部记录</button>
           <button class="btn sec" id="updBtn" onclick="checkUpdate(false)">检查更新</button>
+          <div id="legacyTip" style="display:none;margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff4e5;color:#b5761a;font-size:12px;line-height:1.5"></div>
 <div id="hotLog" style="display:none;margin-top:8px;padding:8px;background:#0f172a;color:#9fe6a0;font:11px/1.5 ui-monospace,monospace;border-radius:8px;max-height:170px;overflow:auto;white-space:pre-wrap;word-break:break-all"></div>
         </div>
       </details>
@@ -542,7 +543,7 @@ function cloudQueue(){
 function cloudPayload(){
   var ts = Date.now();
   localStorage.setItem(K(ACC_TS), String(ts));
-  return JSON.stringify({ v: 1, ts: ts, acc: curAccId(), name: (curAcc() || {}).name || "", main: load(), trash: loadTrash(), snaps: loadSnaps() });
+  return JSON.stringify({ v: 1, pv: CUR_VER, ts: ts, acc: curAccId(), name: (curAcc() || {}).name || "", main: load(), trash: loadTrash(), snaps: loadSnaps() });
 }
 function cloudPull(silent){
   try { if (window.Android && Android.cloudGet && curAccId()) Android.cloudGet(curAccId()); } catch(e){}
@@ -562,6 +563,9 @@ window.__onCloudPut = function(id, ok, msg){
     }
   } catch(e){}
 };
+var MERGE_MIN_VER = "5.8";
+function verNum(v){ var a = String(v || "0").split("."); return (Number(a[0]) || 0) * 10000 + (Number(a[1]) || 0) * 100 + (Number(a[2]) || 0); }
+function isLegacyPayload(pv){ return verNum(pv) < verNum(MERGE_MIN_VER); }
 function recIdOf(r){ return (r && r.id != null) ? String(r.id) : ""; }
 function recTsOf(r, fb){ return Number(r && r.updatedAt) || Number(r && r.ts) || fb || 0; }
 function mergeTrashList(a, b){
@@ -617,6 +621,12 @@ window.__onCloudGet = function(id, json, msg){
     if (!d || d.acc !== id) return;
 
     var remoteTs = Number(d.ts) || 0;
+    var legacy = isLegacyPayload(d.pv);
+    try {
+      if (legacy) localStorage.setItem("nwp_legacy__" + id, String(Date.now()));
+      else localStorage.removeItem("nwp_legacy__" + id);
+      renderLegacyTip();
+    } catch(e){}
     var localMain = load(), localTrash = loadTrash(), localSnaps = loadSnaps();
     var mergedMain = mergeMainList(localMain, localTrash, d.main || [], d.trash || [], remoteTs);
     var mergedTrash = mergeTrashList(localTrash, d.trash || []);
@@ -640,8 +650,16 @@ window.__onCloudGet = function(id, json, msg){
 
     /* 本机有云端没有的记录/回收项 → 回推合并结果 */
     if (mergedMain.length > (d.main || []).length || mergedTrash.length > (d.trash || []).length){
-      setAccStatus("已合并，正在回传…");
+      setAccStatus(legacy ? "云端是旧版数据，正在修复…" : "已合并，正在回传…");
       cloudQueue();
+    } else if (legacy){
+      /* 云端由 5.8 以下版本写入：不管多新都不采信为最终版，强制回推带 pv 的合并结果 */
+      setAccStatus("云端是旧版数据，已合并并覆盖回传");
+      cloudQueue();
+      if (!window.__legacyWarned){
+        window.__legacyWarned = 1;
+        toast("检测到另一台设备版本低于 " + MERGE_MIN_VER + "，数据已合并保护，请尽快升级该设备");
+      }
     } else {
       setAccStatus(changed ? "已合并云端数据" : "云端已是最新");
     }
@@ -687,6 +705,17 @@ function dropOldestSnap(){
     try { renderBackupSelect(); } catch(e){}
     return true;
   } catch(e){ return false; }
+}
+function renderLegacyTip(){
+  try {
+    var el = document.getElementById("legacyTip");
+    if (!el) return;
+    var t = Number(localStorage.getItem("nwp_legacy__" + curAccId()) || 0);
+    if (!t) { el.style.display = "none"; return; }
+    var ago = Math.round((Date.now() - t) / 60000);
+    el.style.display = "block";
+    el.innerHTML = "⚠ 该账户最近一次云端数据由 " + MERGE_MIN_VER + " 以下版本写入（" + (ago < 1 ? "刚刚" : ago + " 分钟前") + "）。<br>已按记录合并保护，不会整份覆盖；请尽快把另一台设备更新到 " + CUR_VER + "。";
+  } catch(e){}
 }
 function updateStoreMeter(){
   try {
@@ -2660,7 +2689,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.8";
+var CUR_VER = "5.9";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
@@ -2807,6 +2836,7 @@ function doUpdate(){
   renderBackupSelect();
   try { ensureAdmin(); } catch(e){}
   try { updateStoreMeter(); } catch(e){}
+  try { renderLegacyTip(); } catch(e){}
   setTimeout(function(){
     try { if (curAccId() && hasPending(curAccId())) { setAccStatus("检测到待同步数据，正在补传…"); cloudQueue(); } } catch(e){}
   }, 2200);
