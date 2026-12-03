@@ -400,7 +400,7 @@ function accMergeIndex(json){
         changed = true;
       }
     }
-    if (changed) accSaveList(l);
+    if (changed) { accSaveList(l); try { renderAccList(); } catch(e){} }
   } catch(e){}
 }
 function curAccId(){ return localStorage.getItem(CUR_ACC) || ""; }
