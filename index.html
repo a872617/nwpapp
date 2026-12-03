@@ -4308,7 +4308,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "3.3";
+var CUR_VER = "3.4";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
@@ -4322,6 +4322,11 @@ function verGt(a, b){
   return false;
 }
 function checkUpdate(silent){
+  if (!silent) {
+    window.__hotVerbose = true;
+    var lb = document.getElementById("hotLog");
+    if (lb) { lb.textContent = ""; lb.style.display = "block"; }
+  }
   updSilent = !!silent;
   if (window.Android && Android.checkUpdate){
     if (!silent) toast("正在检查页面更新…");
@@ -4360,8 +4365,10 @@ function saveHotUrl(){
 function loadHotUrl(){
   try{ if (window.Android && Android.getHotUrl){ var v = Android.getHotUrl(); if (v) document.getElementById("hotUrlIn").value = v; } }catch(e){}
 }
+window.__hotVerbose = false;
 window.__onHotLog = function(t){
   try{
+    if(!window.__hotVerbose) return;
     var b = document.getElementById("hotLog");
     if(!b) return;
     b.style.display = "block";
