@@ -1613,12 +1613,14 @@ function subSumText(block) {
   return "小计 " + shortRange(block[0], block[block.length - 1]);
 }
 function shortRange(a, b) {
-  var A = fmtMD(a), B = fmtMD(b);
-  var pa = A.split("."), pb = B.split(".");
-  if (pa.length === 2 && pb.length === 2 && pa[0] === pb[0]) return A + "–" + pb[1];
-  return A + "–" + B;
+  return fmtMD(a) + "-" + fmtMD(b);
 }
 /* 小计行的紧凑文本：同月省略重复月份，跨月保留完整，确保不挤到数值列 */
+function remarkStyle(len){
+  if (len <= 24) return 16;
+  if (len <= 52) return 17;
+  return 18;
+}
 function subSumShort(block) {
   if (!block || !block[0] || !block[block.length - 1]) return "小计";
   return "小计 " + shortRange(block[0], block[block.length - 1]);
@@ -1993,7 +1995,7 @@ function buildXlsx(rep){
         addRow(hc, 20);
 
         var map = rep.dayMap[item.name] || {};
-        var sR = 0, sP = 0;
+        var sR = 0, sP = 0, pMax = 0, pStart = rows.length;
         for (var di = 0; di < 4; di++){
           var date = block[di] || null;
           var r = date ? map[date] : null;
@@ -2004,9 +2006,11 @@ function buildXlsx(rep){
             cell("C", r ? cleanMachine(r.machine) : "", "s", 9),
             cell("D", r ? (Number(r.real) || 0) : "", r ? "n" : "s", r ? 14 : 9),
             cell("E", r ? (Number(r.piece) || 0) : "", r ? "n" : "s", r ? 14 : 9),
-            cell("F", r ? (r.remark || "") : "", "s", 16)
+            cell("F", r ? (r.remark || "") : "", "s", remarkStyle((r ? (r.remark || "") : "").length))
           ], 30);
+          if (r && (r.remark || "").length > pMax) pMax = (r.remark || "").length;
         }
+        if (pMax > 0){ for (var kk = pStart; kk < rows.length; kk++) rows[kk].ht = 30; }
 
         var rs2 = rows.length + 1;
         merges.push("A" + rs2 + ":C" + rs2);
@@ -2026,8 +2030,8 @@ function buildXlsx(rep){
   merges.push("B4:D4", "I4:K4");
   addRow([cell("A", "白班", "s", 4), cell("B", "SHIFT A / DAY", "s", 6), cell("H", "夜班", "s", 4), cell("I", "SHIFT B / NIGHT", "s", 6)], 22);
 
-  var pages = [];
-  for (var pi = 0; pi < rep.groups.length; pi += PAGE_GROUPS) pages.push(rep.groups.slice(pi, pi + PAGE_GROUPS));
+  var pages = [], PGX = 2;   /* 横版 A4 实际可容纳 2 组（白/夜各一），4 组会切行 */
+  for (var pi = 0; pi < rep.groups.length; pi += PGX) pages.push(rep.groups.slice(pi, pi + PGX));
   var HD = ["日期", "班别", "机台", "实作", "结料批数", "备注"];
 
   pages.forEach(function(pg, pgi){
@@ -2043,6 +2047,7 @@ function buildXlsx(rep){
       addRow(hc, 20);
 
       var sums = { "白班": { r: 0, p: 0 }, "夜班": { r: 0, p: 0 } };
+      var dayRows = [], blockMax = 0;
       for (var di = 0; di < 4; di++){
         var dc = [];
         ["白班", "夜班"].forEach(function(sec){
@@ -2055,10 +2060,13 @@ function buildXlsx(rep){
           dc.push(cell(cols[2], r ? cleanMachine(r.machine) : "", "s", 9));
           dc.push(cell(cols[3], r ? (Number(r.real) || 0) : "", r ? "n" : "s", r ? 14 : 9));
           dc.push(cell(cols[4], r ? (Number(r.piece) || 0) : "", r ? "n" : "s", r ? 14 : 9));
-          dc.push(cell(cols[5], r ? (r.remark || "") : "", "s", 11));
+          dc.push(cell(cols[5], r ? (r.remark || "") : "", "s", remarkStyle((r ? (r.remark || "") : "").length)));
         });
-        addRow(dc, 18);
+        for (var k2 = 0; k2 < dc.length; k2++){ if (dc[k2].c.charAt(0) === "F" || dc[k2].c.charAt(0) === "M"){ var rl = String(dc[k2].v || "").length; if (rl > blockMax) blockMax = rl; } }
+        dayRows.push(dc);
       }
+      var rh = blockMax <= 0 ? 18 : (blockMax <= 28 ? 30 : 36);
+      dayRows.forEach(function(dr){ addRow(dr, rh); });
 
       var rs = rows.length + 1;
       merges.push("A" + rs + ":C" + rs, "H" + rs + ":J" + rs);
@@ -2113,7 +2121,7 @@ function buildXlsx(rep){
   var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
     '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>' +
-    '<fonts count="8">' +
+    '<fonts count="10">' +
     '<font><sz val="10"/><name val="微软雅黑"/></font>' +
     '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="微软雅黑"/></font>' +
     '<font><sz val="9"/><color rgb="FF46556E"/><name val="微软雅黑"/></font>' +
@@ -2122,6 +2130,8 @@ function buildXlsx(rep){
     '<font><sz val="9"/><color rgb="FF7C8DA6"/><name val="微软雅黑"/></font>' +
     '<font><b/><sz val="12"/><color rgb="FF13325C"/><name val="微软雅黑"/></font>' +
     '<font><sz val="8"/><color rgb="FF7C8DA6"/><name val="微软雅黑"/></font>' +
+    '<font><sz val="8"/><color rgb="FF233A5E"/><name val="微软雅黑"/></font>' +
+    '<font><sz val="7"/><color rgb="FF233A5E"/><name val="微软雅黑"/></font>' +
     '</fonts>' +
     '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
     '<fill><patternFill patternType="solid"><fgColor rgb="FF13325C"/><bgColor indexed="64"/></patternFill></fill>' +
@@ -2133,7 +2143,7 @@ function buildXlsx(rep){
     '<top style="thin"><color rgb="FFD3DEEB"/></top><bottom style="thin"><color rgb="FFD3DEEB"/></bottom>' +
     '</border><border><bottom style="medium"><color rgb="FF8FA3BF"/></bottom></border></borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="17">' +
+    '<cellXfs count="19">' +
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
     '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment horizontal="left" vertical="center"/></xf>' +
     '<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment horizontal="left" vertical="center"/></xf>' +
@@ -2151,6 +2161,8 @@ function buildXlsx(rep){
     '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyNumberFormat="1"><alignment horizontal="center" vertical="center"/></xf>' +
     '<xf numFmtId="164" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1"><alignment horizontal="center" vertical="center"/></xf>' +
     '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="8" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="9" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
     '</cellXfs>' +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
     '</styleSheet>';
@@ -2991,7 +3003,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.16";
+var CUR_VER = "5.17";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
