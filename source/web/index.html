@@ -2145,8 +2145,8 @@ function openAsk(title, fields, cb){
   document.getElementById("askModal").style.display = "block";
   setTimeout(function(){ var e = document.getElementById("askF0"); if (e) e.focus(); }, 120);
 }
-var ICON_EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 12c1.6-2.9 5.2-6.2 9.8-6.2S20.2 9.1 21.8 12c-1.6 2.9-5.2 6.2-9.8 6.2S3.8 14.9 2.2 12z"/><circle cx="12" cy="12" r="2.9"/></svg>';
-var ICON_EYE_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 12c1.6-2.9 5.2-6.2 9.8-6.2 1.5 0 2.9.4 4.2 1"/><path d="M19.1 8.3c1.2 1 2.1 2.3 2.7 3.7-1.6 2.9-5.2 6.2-9.8 6.2-1.2 0-2.4-.3-3.4-.7"/><path d="M9.9 9.9a3 3 0 1 0 4.2 4.2"/><line x1="3.5" y1="20.5" x2="20.5" y2="3.5"/></svg>';
+var ICON_EYE = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 12c1.6-2.9 5.2-6.2 9.8-6.2S20.2 9.1 21.8 12c-1.6 2.9-5.2 6.2-9.8 6.2S3.8 14.9 2.2 12z"/><circle cx="12" cy="12" r="2.9"/></svg>';
+var ICON_EYE_OFF = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3.5 13.2c2.2 2.6 5 3.9 8.5 3.9s6.3-1.3 8.5-3.9"/><path d="M8.2 15.6l-1 1.9"/><path d="M12 16.9v2.1"/><path d="M15.8 15.6l1 1.9"/></svg>';
 
 function togglePwEye(i, el){
   var inp = document.getElementById("askF" + i);
