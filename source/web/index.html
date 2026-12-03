@@ -1,0 +1,2738 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>机台台账</title>
+<style>
+:root{
+  --main:#13325C; --main-2:#1D4A7A; --group:#EDF2FA; --total:#DDE7F4; --line:#D3DEEB;
+  --ink:#0E1E38; --sec:#46556E; --bg:#F2F5FA; --orange:#F97316;
+  --bar-l:#B9D4F2; --bar-r:#86B4F0;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);padding-bottom:76px;overflow-x:hidden}
+.page{max-width:560px;margin:0 auto;min-height:100vh}
+
+/* 顶部 appbar */
+.appbar{position:sticky;top:0;z-index:30;background:var(--main);display:flex;align-items:center;justify-content:space-between;padding:14px 16px}
+.appbar button{background:none;border:none;color:#fff;font-size:22px;line-height:1;cursor:pointer;width:36px;height:36px;display:flex;align-items:center;justify-content:center}
+.ab-avatar{background:#fff !important;color:#12233d !important;width:32px !important;height:32px !important;border-radius:50% !important;font-size:15px !important;font-weight:700 !important;line-height:32px !important;padding:0 !important;overflow:hidden}
+.appbar h1{color:#fff;font-size:18px;font-weight:700;letter-spacing:1px}
+.ab-hist{border:1.5px solid rgba(255,255,255,.55);border-radius:50%!important;font-size:16px!important}
+
+/* 操作条 */
+.actions{display:flex;gap:8px;padding:12px 16px 4px;flex-wrap:wrap}
+.act-pill{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;padding:10px 2px;border:1px solid var(--line);background:rgba(255,255,255,.7);border-radius:10px;font-size:13px;font-weight:600;color:var(--main);cursor:pointer}
+.act-pill::after{content:"▾";font-size:10px;color:var(--sec)}
+.act-pill:first-child{background:var(--main);color:#fff;border-color:var(--main)}
+.act-pill:first-child::after{color:#fff}
+
+main.content{padding:12px 16px}
+
+/* 录入卡片 */
+.form-card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 10px rgba(19,50,92,.08)}
+.fc-head{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:700;color:var(--ink);margin-bottom:12px}
+.fc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+label{display:block;font-size:12px;font-weight:600;color:var(--sec);margin:0 0 4px}
+input,select,textarea{width:100%;padding:11px 10px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff;-webkit-appearance:none;appearance:none;min-height:44px}
+select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' stroke='%23888' stroke-width='1.6' fill='none'/></svg>");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
+textarea{min-height:58px;resize:vertical}
+.wide{margin-top:12px}
+.fc-foot{display:flex;gap:10px;margin-top:16px;align-items:center}
+.btn-submit{margin-left:auto;padding:12px 26px;border:none;border-radius:999px;background:var(--orange);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.btn-cancel{padding:12px 18px;border:1px solid var(--line);background:#fff;color:var(--sec);border-radius:999px;font-size:14px;cursor:pointer}
+
+/* 历史分组卡片 */
+.group-card{background:#fff;border:1.5px dashed #C9D6E8;border-radius:14px;padding:6px 14px}
+.grp-item{padding:14px 0;border-bottom:1px dashed var(--line)}
+.grp-item:last-child{border-bottom:none}
+.grp-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.grp-name{font-size:15px;font-weight:700;color:var(--ink)}
+.grp-name .sec{color:var(--sec);font-weight:400;margin-left:6px;font-size:13px}
+.grp-range{font-size:12px;color:var(--sec);flex-shrink:0}
+.grp-bar{height:8px;background:#EDF2FA;border-radius:999px;margin-top:10px;overflow:hidden}
+.grp-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--bar-l),var(--bar-r));min-width:4%}
+.grp-sum{font-size:12.5px;color:var(--sec);margin-top:7px}
+.grp-sum b{color:var(--main)}
+.grp-detail{margin-top:10px;display:none}
+.grp-item.open .grp-detail{display:block}
+.mini-row{display:grid;grid-template-columns:56px 46px 1fr 1fr 86px;gap:6px;font-size:12.5px;padding:6px 0;border-bottom:1px solid #F0F4F9}
+.mini-row:last-child{border-bottom:none}
+.mini-row .note{grid-column:span 5;color:var(--sec);font-size:12px}
+.mini-act{display:flex;gap:4px;justify-content:flex-end;flex-wrap:nowrap;white-space:nowrap}
+.mini-act button{border:none;background:none;font-size:12px;cursor:pointer;padding:2px 3px;white-space:nowrap;flex:0 0 auto}
+.mini-act .e{color:var(--main)}
+.mini-act .d{color:#C0453D}
+
+/* 管理折叠区 */
+.more{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.more summary{font-size:13.5px;color:var(--sec);cursor:pointer;list-style:none}
+.more summary::before{content:"▸ ";color:var(--main)}
+.more[open] summary::before{content:"▾ "}
+.more-body{margin-top:10px}
+.more-body label{margin-top:10px}
+.more-body select{margin-top:4px}
+.btn{width:100%;margin-top:10px;padding:12px;border-radius:8px;border:none;background:var(--main);color:#fff;font-size:15px;font-weight:600;cursor:pointer}
+.btn.sec{background:#fff;color:var(--main);border:1px solid var(--main);font-weight:500}
+.btn.danger{background:#fff;color:#C0453D;border:1px solid #F0C0C0;font-weight:500}
+.btn:disabled{opacity:.45}
+.btn.sec,.btn.danger{margin-top:10px}
+
+/* 报表面板 */
+.rep-actions{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.rep-actions button{flex:1;min-width:30%;padding:11px 4px;border:none;border-radius:8px;background:var(--main);color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.rep-actions button.sec{background:#fff;color:var(--main);border:1px solid var(--main)}
+.report-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.report{width:1200px;background:#fff;padding:30px 34px;font-family:'PingFang SC','Microsoft YaHei',sans-serif}
+.report .rep-title{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #8FA3BF;padding-bottom:12px;margin-bottom:18px}
+.report .rep-title h2{margin:0;font-size:28px;color:var(--ink);border-left:4px solid var(--main);padding-left:12px}
+.report .rep-title .meta{text-align:right;color:var(--sec);font-size:14px;line-height:1.7}
+.report .rep-cols{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.report .rep-col h3{color:var(--main);font-size:20px;margin:0 0 8px}
+.report table{width:100%;border-collapse:collapse;font-size:14px;min-width:0}
+.report th{background:var(--main);color:#fff;padding:8px 6px;font-weight:600;border:1px solid var(--main)}
+.report td{border:1px solid var(--line);padding:7px 8px;text-align:center;color:#000}
+.report td.r{text-align:right}
+.report td.c{text-align:center}
+.report td.l{text-align:left}
+.report td.subc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;padding-right:4px}
+.report .grp-title{background:var(--group);color:var(--main);font-weight:700;text-align:left;padding:7px 10px;border:1px solid var(--line)}
+.report .subtotal{background:var(--total);font-weight:700;color:var(--main)}
+.report .rep-group{margin-bottom:16px}
+.report.port{width:794px;padding:26px 30px}
+.report .rep-port-page{border-bottom:1px dashed #B9C7DA;padding-bottom:10px;margin-bottom:14px}
+.report .rep-port-page:last-child{border-bottom:0}
+.report .rep-port-mark{font-size:11px;color:#8FA3BF;text-align:right;margin-bottom:6px}
+
+/* 底部 tab */
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--main);display:flex;max-width:560px;margin:0 auto;z-index:30}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0 12px;border:none;background:none;font-size:12.5px;cursor:pointer}
+.tab i,.tab span{font-style:normal;font-size:18px;color:#FFFFFF}
+.tab span{font-size:12.5px;font-weight:600}
+.tab.on i,.tab.on span{color:var(--orange)}
+.tab.on span{font-weight:700}
+
+.empty{color:#999;font-size:13px;text-align:center;padding:18px}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:99;padding:12px;overflow:auto}
+.modal.show{display:block}
+.modal img{display:block;max-width:100%;margin:0 auto 6px;border-radius:8px;background:#fff}
+.modal .page-tag{text-align:center;color:#ddd;font-size:13px;margin:0 0 14px}
+.modal .bar{max-width:1000px;margin:10px auto;display:flex;gap:10px}
+.modal .bar button{flex:1;padding:12px;border:none;border-radius:6px;font-size:15px}
+.modal .bar .save{background:var(--main);color:#fff}
+.modal .bar .close{background:#fff;color:var(--ink)}
+/* 历史页工具条 */
+.hist-bar{display:flex;align-items:center;justify-content:space-between;padding:2px 2px 10px;font-size:12.5px;color:var(--sec)}
+.hist-bar button{background:#EDF2FA;color:var(--main);border:1px solid #D3DEEB;border-radius:14px;padding:5px 12px;font-size:12.5px;font-weight:600}
+.hist-bar button b{color:#B3261E;font-weight:700}
+
+/* 回收箱 / 版本更新 弹窗 */
+#trashModal,#updModal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:129;padding:14px;overflow:auto}
+#trashModal.show,#updModal.show{display:block}
+.tm-box{max-width:560px;margin:26px auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 12px 34px rgba(0,0,0,.32)}
+.tm-head{background:var(--main);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:8px}
+.tm-head b{font-size:16px;color:#fff}
+.tm-head span{font-size:11.5px;opacity:.82}
+.tm-x{margin-left:auto;background:none;border:none;color:#fff;font-size:22px;line-height:1;padding:0 2px}
+.tm-body{padding:6px 12px;max-height:62vh;overflow:auto}
+.tm-row{border-bottom:1px solid #E7EDF5;padding:9px 2px;font-size:13px;color:#22314A;display:flex;align-items:center;gap:8px}
+.tm-row:last-child{border-bottom:none}
+.tm-row .t1{flex:1;line-height:1.6}
+.tm-row .t2{color:var(--sec);font-size:11.5px}
+.tm-row button{border:none;border-radius:7px;padding:7px 11px;font-size:12.5px;white-space:nowrap}
+.tm-row .r{background:var(--main);color:#fff}
+.tm-row .d{background:#FDECEC;color:#B3261E}
+.tm-foot{display:flex;gap:10px;padding:10px 14px 14px}
+.tm-foot button{flex:1;padding:11px;border:none;border-radius:8px;font-size:15px}
+.tm-clear{background:#FDECEC;color:#B3261E}
+.tm-ok{background:var(--main);color:#fff}
+.tm-empty{text-align:center;color:var(--sec);padding:26px 0;font-size:13px}
+
+/* 图片全屏查看 */
+#imgViewer{position:fixed;inset:0;background:#000;z-index:9999;display:none;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+#imgViewer.show{display:flex}
+#imgViewer img{max-width:100%;max-height:100%;transform-origin:center center;will-change:transform;user-select:none;-webkit-user-drag:none}
+#imgViewer .iv-btn{position:absolute;top:12px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;z-index:2;box-sizing:border-box}
+#imgViewer .iv-btn svg{width:21px;height:21px;display:block;fill:#fff}
+#imgViewer .iv-rot{left:14px}
+#imgViewer .iv-close{right:14px}
+#imgViewer .iv-tip{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:rgba(255,255,255,.55);font-size:12px;pointer-events:none}
+.modal img{cursor:zoom-in}
+.share-card{max-width:360px;margin:6vh auto 0;background:#fff;border-radius:14px;padding:18px}
+.share-title{font-size:16px;font-weight:700;color:var(--ink);margin-bottom:12px;text-align:center}
+.qr-box{display:flex;justify-content:center;padding:10px;background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+.qr-box canvas{display:block}
+.share-meta{font-size:12.5px;color:var(--sec);text-align:center;margin-bottom:12px;line-height:1.6}
+.share-card textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px;margin-bottom:10px;min-height:84px}
+.share-mode{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink);margin-bottom:10px}
+.share-mode input{width:16px;height:16px}
+.snap-bar{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:13px;color:var(--sec)}
+.snap-bar button{padding:6px 12px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:13px;color:var(--main);cursor:pointer}
+.snap-list{max-height:46vh;overflow:auto;border-top:1px solid var(--line)}
+.snap-row{display:grid;grid-template-columns:22px 1fr;gap:8px;align-items:start;padding:9px 2px;border-bottom:1px solid #F0F4F9;font-size:13px;color:var(--ink)}
+.snap-row input{width:18px;height:18px;margin-top:2px;-webkit-appearance:checkbox;appearance:auto;accent-color:#F97316}
+.snap-row .sr-main{line-height:1.5}
+.snap-row .sr-sub{display:block;color:var(--sec);font-size:12px;margin-top:2px}
+.bk-item{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #eee}
+.bk-item .info{flex:1;font-size:13px}
+.bk-item .info small{display:block;color:#888}
+.bk-item button{padding:8px 12px;border-radius:6px;border:1px solid var(--line);background:#fff;font-size:13px}
+.bk-item .del{color:#C0453D;border-color:#F0C0C0}
+.bk-empty{color:#999;font-size:13px;text-align:center;padding:10px}
+.wrap{display:none}
+
+/* 台账明细表：窄屏改为横向滚动，避免小计与数值挤在一起 */
+#tableWrap{overflow-x:auto;-webkit-overflow-scrolling:touch;background:#fff;border-radius:10px}
+#tableWrap table{width:100%;min-width:486px;border-collapse:collapse;font-size:12.5px}
+#tableWrap th{background:var(--main);color:#fff;font-weight:600;font-size:12px;padding:8px 6px;white-space:nowrap;text-align:center;border:1px solid var(--main)}
+#tableWrap td{border-bottom:1px solid #E7EDF5;border-right:1px solid #EFF4FA;padding:8px 6px;text-align:center;color:#22314A;white-space:nowrap;line-height:1.4}
+#tableWrap th:nth-child(6),#tableWrap td:nth-child(6){white-space:nowrap;min-width:96px}
+#tableWrap td.note{text-align:left;color:var(--sec);white-space:normal;min-width:90px}
+#tableWrap td .act{padding:5px 6px;font-size:11.5px;border-radius:6px;border:1px solid var(--line);background:#fff;margin:0 2px 0 0;display:inline-block;white-space:nowrap;flex:0 0 auto}
+#tableWrap .total-row td{background:#EDF2FA;font-weight:700;color:var(--main)}
+#tableWrap .total-row td:first-child{text-align:left;padding-left:10px}
+#tableWrap .day-row td{background:#F5F8FD;color:var(--sec);font-size:11.5px;text-align:left;padding:7px 8px}
+@media (max-width:400px){
+  #tableWrap table{min-width:0;font-size:12px}
+  #tableWrap td,#tableWrap th{padding-left:3px;padding-right:3px}
+  #tableWrap td .act{border:none;background:none;padding:2px 2px;margin:0;font-size:12px}
+  #tableWrap td .act.edit-btn{color:var(--main)}
+  #tableWrap td .act.del-btn{color:#C0453D}
+  #tableWrap th:nth-child(6),#tableWrap td:nth-child(6){min-width:66px}
+  #tableWrap th:nth-child(7),#tableWrap td:nth-child(7){display:none}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="appbar">
+    <button class="ab-back" onclick="switchTab('input')">‹</button>
+    <h1>机台台账</h1>
+    <button class="ab-avatar" id="accAvBtn" onclick="openAcc()" title="账户">默</button>
+  </header>
+
+  <div class="actions">
+    <button class="act-pill" onclick="switchTab('input')">新增</button>
+    <button class="act-pill" onclick="document.getElementById('importFile').click()">导入</button>
+    <button class="act-pill" onclick="exportDataFile()">导出</button>
+    <button class="act-pill" onclick="generateImage()">报表</button>
+  </div>
+
+  <main class="content">
+
+    <section id="panel-input" hidden>
+      <div class="form-card">
+        <div class="fc-head">当前录入</div>
+        <div class="fc-grid">
+          <label>日期<input id="date" type="date"></label>
+          <label>班别<select id="daynight"><option value="白班">白班</option><option value="夜班">夜班</option></select></label>
+          <label>班次<select id="shift"><option value="A">A班</option><option value="B">B班</option><option value="C">C班</option><option value="D">D班</option></select></label>
+          <label>机台<input id="machine" type="text"></label>
+          <label>实作（颗）<input id="real" type="number" inputmode="decimal"></label>
+          <label>结料批数<input id="piece" type="number" inputmode="decimal"></label>
+        </div>
+        <label class="wide">备注<textarea id="remark" rows="2" placeholder="选填，例如：换料 / 停机 30 分钟"></textarea></label>
+        <div class="fc-foot">
+          <button class="btn-cancel" id="cancelBtn" style="display:none" onclick="cancelEdit()">取消</button>
+          <button class="btn-submit" id="addBtn" onclick="addRecord()">提交</button>
+        </div>
+      </div>
+      <details class="more">
+        <summary>备份 / 恢复 / 清空</summary>
+        <div class="more-body">
+          <label>备份名（选填）</label>
+          <input id="backupName" type="text" placeholder="例如：12月2日交接前">
+          <button class="btn sec" onclick="createBackup()">备份记录</button>
+                              <label>恢复选择</label>
+          <select id="backupSelect" onchange="toggleRestoreBtn()"></select>
+          <button class="btn sec" id="restoreBtn" onclick="restoreBackup()" disabled>恢复所选备份</button>
+          <div id="backupList"></div>
+          <button class="btn danger" onclick="clearAll()">清空全部记录</button>
+          <button class="btn sec" id="updBtn" onclick="checkUpdate(false)">检查更新</button>
+<div id="hotLog" style="display:none;margin-top:8px;padding:8px;background:#0f172a;color:#9fe6a0;font:11px/1.5 ui-monospace,monospace;border-radius:8px;max-height:170px;overflow:auto;white-space:pre-wrap;word-break:break-all"></div>
+        </div>
+      </details>
+    </section>
+
+    <section id="panel-history">
+      <div class="hist-bar"><span id="histCount">共 0 条记录</span><button onclick="openTrash()">回收箱 <b id="trashCount">0</b></button></div>
+      <div class="group-card" id="historyWrap"><div class="empty">暂无记录</div></div>
+      <div class="wrap" id="ledgerBody" style="display:none"><div id="tableWrap"></div></div>
+    </section>
+
+    <section id="panel-report" hidden>
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <button id="repModeLand" onclick="setRepMode('land')" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--main);font-size:13px;font-weight:600">横版 A4</button>
+        <button id="repModePort" onclick="setRepMode('port')" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--main);font-size:13px;font-weight:600">竖版 A4</button>
+      </div>
+      <div class="rep-actions">
+        <button onclick="downloadTableReport()">生成表格</button>
+        <button onclick="downloadExcelXlsx()">下载 Excel</button>
+        <button class="sec" onclick="shareExcelXlsx()">转发</button>
+        <button class="sec" onclick="generateImage()">生成图片</button>
+      </div>
+      <div class="report-wrap"><div id="tableReportWrap" class="report"></div></div>
+    </section>
+
+    <div id="toast" style="display:none;margin-top:10px;padding:10px;border-radius:8px;background:#e8f5e9;color:#2e7d32;font-size:14px;text-align:center"></div>
+  </main>
+</div>
+
+<nav class="tabs">
+  <button class="tab on" data-tab="input" onclick="switchTab('input')"><i>⊕</i><span>录入</span></button>
+  <button class="tab" data-tab="history" onclick="switchTab('history')"><i>▤</i><span>历史</span></button>
+  <button class="tab" data-tab="report" onclick="switchTab('report')"><i>◉</i><span>报表</span></button>
+</nav>
+
+<input id="importFile" type="file" accept=".json,application/json" style="display:none" onchange="importDataFile(this)">
+
+<div id="trashModal">
+  <div class="tm-box">
+    <div class="tm-head"><b>回收箱</b><span>删除的记录保留 30 天，可随时恢复</span><button class="tm-x" onclick="closeTrash()">×</button></div>
+    <div class="tm-body" id="trashList"></div>
+    <div class="tm-foot"><button class="tm-clear" onclick="clearTrash()">清空回收箱</button><button class="tm-ok" onclick="closeTrash()">关闭</button></div>
+  </div>
+</div>
+
+<div id="updModal">
+  <div class="tm-box">
+    <div class="tm-head"><b>版本更新</b><button class="tm-x" onclick="closeUpdate()">×</button></div>
+    <div class="tm-body" style="padding:16px 14px">
+      <div id="updVer" style="font-size:15px;font-weight:700;color:#13325C;margin-bottom:6px"></div>
+      <div id="updName" style="font-size:12.5px;color:#7C8DA6;margin-bottom:10px"></div>
+      <div id="updTip" style="font-size:13px;color:#22314A;line-height:1.75">正在自动下载并安装，台账数据不会丢失。</div>
+      <pre id="updDbg" style="display:none;margin-top:10px;padding:8px;background:#F2F5F9;border-radius:8px;font-size:10.5px;line-height:1.5;color:#5A6B82;white-space:pre-wrap;word-break:break-all;max-height:210px;overflow:auto"></pre>
+    </div>
+    <div class="tm-foot"><button class="tm-clear" onclick="closeUpdate()">稍后</button><button class="tm-ok" onclick="doUpdate()">立即更新</button></div>
+  </div>
+</div>
+
+<div id="imgViewer" onclick="if(event.target.id==='imgViewer')closeImgViewer()">
+  <div class="iv-btn iv-rot" onclick="event.stopPropagation();ivRotate()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.23 1.77L13 11h7V4l-2.35 2.35z"/></svg>
+  </div>
+  <div class="iv-btn iv-close" onclick="closeImgViewer()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+  </div>
+  <img id="imgViewerImg" src="" alt="全屏查看">
+  <div class="iv-tip">双指缩放 · 双击放大 · 单击关闭</div>
+</div>
+
+<div id="previewModal" class="modal" onclick="if(event.target===this)closePreview()">
+  <div id="previewList"></div>
+  <div class="bar">
+    <button class="save" onclick="downloadPreview()">保存图片</button>
+    <button class="close" onclick="closePreview()">关闭</button>
+  </div>
+</div>
+
+<div id="tableModal" class="modal" onclick="if(event.target===this)closeTableReport()">
+  <div class="bar">
+    <button class="save" onclick="window.print()">打印 / 保存</button>
+    <button class="close" onclick="closeTableReport()">关闭</button>
+  </div>
+  <div class="report-wrap"><div id="tableReportWrap2" class="report"></div></div>
+</div>
+
+<div id="snapModal" class="modal" onclick="if(event.target===this)closeSnapPreview()">
+  <div class="share-card" style="max-width:520px">
+    <div class="share-title" id="snapTitle">备份预览</div>
+    <div class="snap-bar">
+      <button onclick="snapCheckAll(true)">全选</button>
+      <button onclick="snapCheckAll(false)">全不选</button>
+      <span id="snapCount">已选 0 条</span>
+    </div>
+    <div class="snap-list" id="snapList"></div>
+    <div class="bar">
+      <button class="save" onclick="restoreSnapSelected('merge')">追加选中</button>
+      <button class="save" style="background:var(--orange)" onclick="restoreSnapSelected('replace')">覆盖为选中</button>
+      <button class="close" onclick="closeSnapPreview()">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div id="accStatusHolder"></div>
+<script>
+var KEY = "ji_tai_zhang_v3";
+
+/* ===== 账户（多人各自独立数据） ===== */
+var ACC_KEY = "nwp_accs", CUR_ACC = "nwp_cur", ACC_TS = "nwp_ts";
+var TKEY_BASE = "ji_tai_zhang_trash_v1", SNAP_BASE = "ji_tai_zhang_snapshots";
+function accList(){
+  try { var a = JSON.parse(localStorage.getItem(ACC_KEY) || "[]"); return Object.prototype.toString.call(a) === "[object Array]" ? a : []; }
+  catch(e){ return []; }
+}
+function accSaveList(a){
+  try { localStorage.setItem(ACC_KEY, JSON.stringify(a)); } catch(e){}
+  try { accPushIndex(); } catch(e){}
+}
+var _accIdxBusy = false;
+function ensureAdmin(){
+  try {
+    var l = accList(), ch = false;
+    for (var i = 0; i < l.length; i++){
+      if (l[i].name === "杨子豪" && !l[i].admin){ l[i].admin = true; l[i].admTs = Date.now(); ch = true; }
+    }
+    if (ch) { accSaveList(l); accPushNow(); }
+  } catch(e){}
+}
+/* 删除墓碑：{id: 删除时间戳}，用于跨设备同步删除 */
+function delMap(){
+  try { var d = JSON.parse(localStorage.getItem("nwp_acc_del") || "{}"); return (d && typeof d === "object") ? d : {}; }
+  catch(e){ return {}; }
+}
+function saveDelMap(d){ try { localStorage.setItem("nwp_acc_del", JSON.stringify(d)); } catch(e){} }
+function markDeleted(id){
+  var d = delMap(); d[id] = Date.now(); saveDelMap(d);
+}
+var _accIdxPending = false, _idxSynced = false, _idxWantPush = false;
+function accPushIndex(){
+  try {
+    if (!window.Android || !Android.cloudPut) return;
+    if (_accIdxBusy) { _accIdxPending = true; return; }
+    if (!_idxSynced && !_idxWantPush){ _idxWantPush = true; try { Android.cloudGet("__accounts"); } catch(e){} return; }
+    _accIdxBusy = true;
+    var list = accList().map(function(a){ return { id: a.id, name: a.name, pw: a.pw || "", pwRaw: a.pwRaw || "", pwTs: a.pwTs || 0, admin: !!a.admin, admTs: a.admTs || 0, ts: a.ts || 0 }; });
+    var dm = delMap();
+    for (var did in dm){ if (Object.prototype.hasOwnProperty.call(dm, did)) list.push({ id: did, del: 1, delTs: dm[did] }); }
+    setTimeout(function(){
+      try { Android.cloudPut("__accounts", JSON.stringify({ v: 1, ts: Date.now(), list: list })); } catch(e){}
+      _accIdxBusy = false;
+      if (_accIdxPending) { _accIdxPending = false; accPushIndex(); }
+    }, 200);
+  } catch(e){ _accIdxBusy = false; }
+}
+function accPushNow(){
+  _accIdxPending = false;
+  accPushIndex();
+}
+function accMergeIndex(json){
+  try {
+    var d = JSON.parse(json);
+    if (!d || !d.list || !d.list.length) return;
+    var l = accList(), dm = delMap(), changed = false, delChanged = false;
+    function find(id){ for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+    for (var j = 0; j < d.list.length; j++){
+      var r = d.list[j];
+      if (!r || !r.id) continue;
+      /* 删除墓碑 */
+      if (r.del){
+        var rDel = Number(r.delTs) || 0;
+        if (!dm[r.id] || rDel > dm[r.id]){ dm[r.id] = rDel; delChanged = true; }
+        var gone = find(r.id);
+        if (gone){ l.splice(l.indexOf(gone), 1); changed = true; }
+        continue;
+      }
+      if (!r.name) continue;
+      /* 本地已删除且删除时间晚于对方记录 → 保持删除 */
+      if (dm[r.id] && dm[r.id] >= (Number(r.ts) || 0)) continue;
+      var t = find(r.id);
+      if (!t){
+        l.push({ id: r.id, name: r.name, pw: r.pw || "", pwRaw: r.pwRaw || "", pwTs: r.pwTs || 0,
+                 admin: !!r.admin, admTs: r.admTs || 0, ts: r.ts || 0 });
+        changed = true; continue;
+      }
+      var rTs = Number(r.pwTs) || 0, lTs = Number(t.pwTs) || 0;
+      if (rTs > lTs){ t.pw = r.pw || ""; t.pwRaw = r.pwRaw || ""; t.pwTs = rTs; changed = true; }
+      var rAts = Number(r.admTs) || 0, lAts = Number(t.admTs) || 0;
+      if (rAts > lAts){ t.admin = !!r.admin; t.admTs = rAts; changed = true; }
+      if ((Number(r.ts) || 0) > (Number(t.ts) || 0)){ t.name = r.name; t.ts = Number(r.ts) || 0; changed = true; }
+    }
+    if (!l.length) { /* 全被删光时保留一个默认账户 */ }
+    if (delChanged) saveDelMap(dm);
+    if (l.length && !localStorage.getItem(CUR_ACC)) localStorage.setItem(CUR_ACC, l[0].id);
+    if (changed) {
+      accSaveList(l);
+      try { renderAccList(); } catch(e){}
+      try { refreshAccName(); } catch(e){}
+      try { if (window.Android && Android.cloudGet) setTimeout(function(){ Android.cloudGet(curAccId()); }, 600); } catch(e){}
+    }
+    _idxSynced = true;
+    if (_idxWantPush){ _idxWantPush = false; accPushIndex(); }
+  } catch(e){}
+}
+
+function curAccId(){ return localStorage.getItem(CUR_ACC) || ""; }
+function curAcc(){
+  var id = curAccId(), l = accList();
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
+  return null;
+}
+function accIdOf(name){
+  var h = 5381, t = String(name || "").trim();
+  for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+  return "a" + h.toString(36);
+}
+function K(base){ var id = curAccId(); return id ? base + "__" + id : base; }
+function accInit(){
+  if (!accList().length){
+    var id = accIdOf("默认");
+    accSaveList([{ id: id, name: "默认" }]);
+    localStorage.setItem(CUR_ACC, id);
+    var m = localStorage.getItem(KEY), t = localStorage.getItem(TKEY_BASE), sn = localStorage.getItem(SNAP_BASE);
+    if (m) localStorage.setItem(KEY + "__" + id, m);
+    if (t) localStorage.setItem(TKEY_BASE + "__" + id, t);
+    if (sn) localStorage.setItem(SNAP_BASE + "__" + id, sn);
+  }
+  if (!curAcc()) localStorage.setItem(CUR_ACC, accList()[0].id);
+  // 兼容老版本：把时间戳 id 的账户迁到「名字派生 id」，保证换机同名能取回
+  try {
+    var l = accList(), changed = false;
+    for (var i = 0; i < l.length; i++) {
+      if (!/^a\d{12,}$/.test(l[i].id)) continue;
+      var nid = accIdOf(l[i].name || "默认");
+      if (nid === l[i].id) continue;
+      var clash = false;
+      for (var j = 0; j < l.length; j++) if (j !== i && l[j].id === nid) clash = true;
+      if (clash) continue;
+      var bases = [KEY, TKEY_BASE, SNAP_BASE, ACC_TS];
+      for (var q = 0; q < bases.length; q++) {
+        var v = localStorage.getItem(bases[q] + "__" + l[i].id);
+        if (v !== null && localStorage.getItem(bases[q] + "__" + nid) === null) localStorage.setItem(bases[q] + "__" + nid, v);
+      }
+      if (curAccId() === l[i].id) localStorage.setItem(CUR_ACC, nid);
+      l[i].id = nid;
+      changed = true;
+    }
+    if (changed) accSaveList(l);
+  } catch(e){}
+}
+accInit();
+
+/* ===== 云端同步（GitHub 仓库） ===== */
+var cloudTimer = null;
+function cloudQueue(){
+  try {
+    if (!window.Android || !Android.cloudPut) return;
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(function(){
+      try { Android.cloudPut(curAccId(), cloudPayload()); } catch(e){}
+    }, 900);
+  } catch(e){}
+}
+function cloudPayload(){
+  var ts = Date.now();
+  localStorage.setItem(K(ACC_TS), String(ts));
+  return JSON.stringify({ v: 1, ts: ts, acc: curAccId(), name: (curAcc() || {}).name || "", main: load(), trash: loadTrash(), snaps: loadSnaps() });
+}
+function cloudPull(silent){
+  try { if (window.Android && Android.cloudGet && curAccId()) Android.cloudGet(curAccId()); } catch(e){}
+}
+window.__onCloudPut = function(id, ok, msg){
+  try {
+    if (id === "__accounts") return;
+    if (id !== curAccId()) return;
+    if (ok) { setAccStatus("已同步 " + new Date().toTimeString().slice(0,5)); }
+    else { setAccStatus("同步失败：" + (msg || "网络异常")); }
+  } catch(e){}
+};
+window.__onCloudGet = function(id, json, msg){
+  try {
+    if (id === "__accounts") { if (json) accMergeIndex(json); return; }
+    if (id !== curAccId()) return;
+    if (!json) { setAccStatus("云端暂无数据"); return; }
+    var d = JSON.parse(json);
+    if (!d || d.acc !== id) return;
+    var localTs = Number(localStorage.getItem(K(ACC_TS)) || 0);
+    if ((Number(d.ts) || 0) > localTs) {
+      localStorage.setItem(K(KEY), JSON.stringify(d.main || []));
+      localStorage.setItem(K(TKEY), JSON.stringify(d.trash || []));
+      if (d.snaps) localStorage.setItem(K(SNAP_KEY), JSON.stringify(d.snaps));
+      localStorage.setItem(K(ACC_TS), String(d.ts));
+      render();
+      toast("已载入云端数据（" + (d.name || "账户") + "）");
+    }
+    setAccStatus("云端已是最新");
+  } catch(e){}
+};
+function setAccStatus(t){
+  try { var el = document.getElementById("accStatus"); if (el) el.textContent = t; } catch(e){}
+}
+
+
+function load(){
+  var raw = localStorage.getItem(K(KEY));
+  if (raw) { try { return JSON.parse(raw); } catch(e){ return []; } }
+  /* 兼容旧版：把 A/B + 编号 合并成一个机台字段后迁移 */
+  var old = null;
+  try { old = JSON.parse(localStorage.getItem("ji_tai_zhang_v2") || "[]"); } catch(e){ old = []; }
+  var arr = old.map(function(r){
+    var m = (r.machine || "") + (r.no ? "-" + r.no : "");
+    return { id: r.id, date: r.date, shift: r.shift || "", daynight: r.daynight || "", machine: m.replace(/^-|-$/g,""), real: r.real, piece: r.piece, remark: r.remark || "" };
+  });
+  if (arr.length) save(arr);
+  return arr;
+}
+function save(a){ localStorage.setItem(K(KEY), JSON.stringify(a)); cloudQueue(); }
+
+var editingId = null;
+
+function addRecord(){
+  var date = document.getElementById("date").value;
+  var shift = document.getElementById("shift").value;
+  var daynight = document.getElementById("daynight").value;
+  var m = (document.getElementById("machine").value || "").trim();
+  var real = Number(document.getElementById("real").value) || 0;
+  var piece = Number(document.getElementById("piece").value) || 0;
+  var remark = (document.getElementById("remark").value || "").trim();
+  if (!date) { alert("请选择日期"); return; }
+  if (!m) { alert("请填写机台"); return; }
+  var arr = load();
+  if (editingId !== null) {
+    var idx = arr.findIndex(function(x){ return String(x.id) === String(editingId); });
+    if (idx >= 0) {
+      Object.assign(arr[idx], { date: date, shift: shift, daynight: daynight, machine: m, real: real, piece: piece, remark: remark });
+    }
+  } else {
+    arr.push({ id: Date.now() + Math.random(), date: date, shift: shift, daynight: daynight, machine: m, real: real, piece: piece, remark: remark });
+  }
+  save(arr);
+  resetForm();
+  render();
+}
+
+function editRecord(id){
+  var r = load().find(function(x){ return String(x.id) === String(id); });
+  if (!r) return;
+  editingId = id;
+  document.getElementById("date").value = r.date;
+  document.getElementById("shift").value = r.shift || "A";
+  document.getElementById("daynight").value = r.daynight || "白班";
+  document.getElementById("machine").value = r.machine || "";
+  document.getElementById("real").value = r.real;
+  document.getElementById("piece").value = r.piece;
+  document.getElementById("remark").value = r.remark || "";
+  document.getElementById("addBtn").textContent = "保存修改";
+  document.getElementById("cancelBtn").style.display = "block";
+  switchTab("input");
+  window.scrollTo(0, 0);
+}
+
+function cancelEdit(){
+  editingId = null;
+  resetForm();
+}
+
+function resetForm(){
+  editingId = null;
+  document.getElementById("machine").value = "";
+  document.getElementById("real").value = "";
+  document.getElementById("piece").value = "";
+  document.getElementById("remark").value = "";
+  document.getElementById("addBtn").textContent = "添加记录";
+  document.getElementById("cancelBtn").style.display = "none";
+}
+
+function del(id){
+  if (!confirm("删除这条记录？（可在回收箱恢复）")) return;
+  var arr = load(), hit = [];
+  arr.forEach(function(r){ if (String(r.id) === String(id)) hit.push(r); });
+  trashPut(hit);
+  save(arr.filter(function(r){ return String(r.id) !== String(id); }));
+  if (String(editingId) === String(id)) resetForm();
+  render();
+  toast("已移入回收箱");
+}
+
+function render(){
+  try { updateTrashBar(); } catch(e){}
+  var arr = load();
+  var box = document.getElementById("tableWrap");
+  if (!arr.length) { box.innerHTML = '<div class="empty">暂无记录</div>'; renderGroups(); return; }
+
+  /* 日期越大越靠上（最新在前） */
+  arr.sort(function(a,b){
+    if (a.date !== b.date) return a.date > b.date ? -1 : 1;
+    if ((a.shift||"") !== (b.shift||"")) return (a.shift||"") > (b.shift||"") ? -1 : 1;
+    if ((a.daynight||"") !== (b.daynight||"")) return (a.daynight||"") > (b.daynight||"") ? -1 : 1;
+    return a.machine > b.machine ? -1 : 1;
+  });
+
+  var total = arr.length;
+  var foldCount = Math.max(0, total - 4);
+
+  var html = '<table><thead><tr><th>日期</th><th>班别</th><th>机台</th><th>实作</th><th>结料批数</th><th>操作</th><th>备注</th></tr></thead><tbody id="mainBody">';
+
+  var lastDay = "", lastKey = "", sR = 0, sP = 0, dR = 0, dP = 0, n = 0;
+  var inExtra = false;
+  function openExtra(){
+    if (!inExtra) {
+      flushKey(); flushDay();
+      html += '</tbody><tbody class="extra-row" id="extraBody">';
+      inExtra = true;
+      lastKey = ""; lastDay = "";
+    }
+  }
+
+  function flushKey(){
+    if (!n) return;
+    html += '<tr class="total-row"><td colspan="3">小计</td><td>' + fmt(sR) + '</td><td>' + fmt(sP) + '</td><td colspan="2"></td></tr>';
+    sR = 0; sP = 0; n = 0;
+  }
+  function flushDay(){
+    if (!lastDay) return;
+    html += '<tr class="day-row"><td colspan="7">' + lastDay + ' 当日合计：实作 ' + fmt(dR) + ' ｜ 结料批数 ' + fmt(dP) + '</td></tr>';
+    dR = 0; dP = 0;
+  }
+
+  var rowIdx = 0;
+  arr.forEach(function(r){
+    if (rowIdx === 4) openExtra();
+    var key = r.date + "|" + (r.shift||"") + "|" + (r.daynight||"") + "|" + r.machine;
+    if (key !== lastKey) { flushKey(); lastKey = key; }
+    if (r.date !== lastDay) { flushDay(); lastDay = r.date; }
+    sR += r.real; sP += r.piece; n++;
+    dR += r.real; dP += r.piece;
+    rowIdx++;
+    html += '<tr><td>' + r.date + '</td><td>' + esc((r.shift || "") + (r.daynight || "")) + '</td><td>' + esc(r.machine) + '</td><td>' + fmt(r.real) + '</td><td>' + fmt(r.piece) + '</td><td><button class="act edit-btn" onclick="editRecord(\'' + r.id + '\')">编辑</button><button class="act del-btn" onclick="del(\'' + r.id + '\')">删除</button></td><td class="note">' + esc(r.remark || "") + '</td></tr>';
+  });
+  flushKey(); flushDay();
+  html += '</tbody></table>';
+  if (foldCount > 0) html += '<button class="btn secondary" id="moreBtn" onclick="toggleRows()" style="margin-top:10px">展开较早记录（' + foldCount + ' 条）</button>';
+  box.innerHTML = html;
+  renderGroups();
+}
+
+function toggleRows(){
+  var extra = document.getElementById("extraBody");
+  var btn = document.getElementById("moreBtn");
+  if (!extra) return;
+  var hidden = !extra.classList.contains("show");
+  extra.classList.toggle("show", hidden);
+  if (btn) btn.textContent = hidden ? "收起较早记录" : "展开较早记录（" + extra.querySelectorAll("tr").length + " 行）";
+}
+
+function fmt(v){ return (Math.round(v * 100) / 100).toString(); }
+
+function toggleLedger(){
+  var body = document.getElementById("ledgerBody");
+  var btn = document.getElementById("toggleLedger");
+  var open = body.classList.toggle("open");
+  btn.textContent = open ? "折叠" : "展开";
+}
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+
+/* ===== 生成实绩图片（左右双栏 · 四天一单元） ===== */
+function fmtMD(iso){ var p = String(iso).split("-"); return Number(p[1]) + "." + Number(p[2]); }
+function cleanMachine(m){ return String(m || "").replace(/^[A-Da-d]\s*[-－]\s*/, ""); }
+function numFmt(v){ v = Math.round((Number(v) || 0) * 100) / 100; return v.toLocaleString("zh-CN", { maximumFractionDigits: 2 }); }
+
+var lastImgUrl = "";
+var lastImgUrls = [];
+var lastCanvas = null;
+var lastCanvases = [];
+var PAGE_GROUPS = 4;
+
+function buildReport(){
+  var arr = load();
+  var allDates = [];
+  arr.forEach(function(r){ if (allDates.indexOf(r.date) < 0) allDates.push(r.date); });
+  allDates.sort();
+  function parseISO(iso){ var p = iso.split("-"); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); }
+  function toISO(d){ function q(x){ return String(x).padStart(2, "0"); } return d.getFullYear() + "-" + q(d.getMonth() + 1) + "-" + q(d.getDate()); }
+  /* 按自然日历把起始日到结束日补齐成天，再每 4 天切一个固定单元；缺数据的天留空，不并到上一组 */
+  var calendar = [];
+  if (allDates.length){
+    var start = parseISO(allDates[0]), end = parseISO(allDates[allDates.length - 1]);
+    for (var t = start.getTime(); t <= end.getTime(); t += 86400000){
+      calendar.push(toISO(new Date(t)));
+    }
+  }
+  var groups = [];
+  for (var i = 0; i < calendar.length; i += 4) groups.push(calendar.slice(i, i + 4));
+  function bucket(day){
+    var map = {};
+    arr.forEach(function(r){
+      if ((r.daynight || "") === day && !map[r.date]) map[r.date] = r;
+    });
+    return map;
+  }
+  var dayMap = { "白班": bucket("白班"), "夜班": bucket("夜班") };
+  return { arr: arr, allDates: allDates, calendar: calendar, groups: groups, dayMap: dayMap };
+}
+
+function generatePortraitImage(){
+  try {
+    var arr = load();
+    if (!arr.length) { alert("没有数据可生成图片"); return; }
+    var rep = buildReport();
+    var allDates = rep.allDates, groups = rep.groups, dayMap = rep.dayMap;
+
+    /* 序列：白4、夜4、白4、夜4…… 每页固定 4 组 */
+    var seq = [];
+    groups.forEach(function(b){ seq.push({ name: "白班", block: b }); seq.push({ name: "夜班", block: b }); });
+    var PG = 4, pages = [];
+    for (var i = 0; i < seq.length; i += PG) pages.push(seq.slice(i, i + PG));
+
+    /* A4 竖版：210×297mm → 逻辑 620×877，dpr2 输出 1240×1754 */
+    var W = 620, H = 877, dpr = 2, MARGIN = 26;
+    var TW = W - MARGIN * 2;
+    var TITLE_H = 86, GRP_H = 18, HEAD_H = 22, ROW_H = 29, SUB_H = 22, GROUP_GAP = 12, SLOTS = 4;
+    var ink = "#000000", gray = "#7C8DA6", mauve = "#46556E", navy = "#13325C";
+    var headBg = "#13325C", headTxt = "#FFFFFF", totalBg = "#DDE7F4", groupBg = "#EDF2FA";
+    var grid = "#D3DEEB", rule = "#8FA3BF";
+    var fracs = [0.096, 0.068, 0.086, 0.166, 0.103, 0.481];
+    var heads = ["日期", "班别", "机台", "实作", "结料批数", "备注"];
+
+    lastCanvases = []; lastImgUrls = [];
+
+    pages.forEach(function(pg, pIdx){
+      var canvas = document.createElement("canvas");
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      var ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+
+      function font(w, sz){ return w + " " + sz + "px 'PingFang SC','Microsoft YaHei',sans-serif"; }
+      function leftText(txt, x, y, f, fill, maxW){
+        ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillStyle = fill; ctx.font = f;
+        if (maxW && maxW > 0) ctx.fillText(txt, x, y, maxW); else ctx.fillText(txt, x, y);
+      }
+      function rightText(txt, x, y, f, fill){
+        ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillStyle = fill; ctx.font = f; ctx.fillText(txt, x, y);
+      }
+      function centerText(txt, x, y, f, fill){
+        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = fill; ctx.font = f; ctx.fillText(txt, x, y);
+      }
+      var DP = 1 / dpr;
+      function sn(v){ return (Math.round(v * dpr - 0.5) + 0.5) / dpr; }
+      function hline(x1, x2, y, color){
+        ctx.strokeStyle = color; ctx.lineWidth = DP;
+        ctx.beginPath(); ctx.moveTo(x1, sn(y)); ctx.lineTo(x2, sn(y)); ctx.stroke();
+      }
+      function vline(x, y1, y2, color){
+        ctx.strokeStyle = color; ctx.lineWidth = DP;
+        ctx.beginPath(); ctx.moveTo(sn(x), y1); ctx.lineTo(sn(x), y2); ctx.stroke();
+      }
+
+      /* 标题区 */
+      var period = fmtMD(allDates[0]) + "–" + fmtMD(allDates[allDates.length - 1]);
+      leftText("机台实作明细", MARGIN, 24, font("700", 20), "#0E1E38");
+      leftText("MACHINE OUTPUT REPORT", MARGIN + ctx.measureText("机台实作明细").width + 12, 30, font("400", 9), gray);
+      rightText("第 " + (pIdx + 1) + " / " + pages.length + " 页 ｜ 共 " + rep.calendar.length + " 天", W - MARGIN, 18, font("400", 9.5), mauve);
+      rightText("统计周期 " + period + "　实作：颗 ｜ 结料：批", W - MARGIN, 34, font("400", 9.5), mauve);
+      hline(MARGIN, W - MARGIN, 52, rule);
+
+      var y = TITLE_H;
+      pg.forEach(function(item, gi){
+        var map = dayMap[item.name], block = item.block;
+        var xs = [], acc = MARGIN;
+        for (var f = 0; f < fracs.length; f++){ xs.push(acc); acc += TW * fracs[f]; }
+        xs.push(MARGIN + TW);
+
+        /* 组标题条 */
+        ctx.fillStyle = groupBg; ctx.fillRect(MARGIN, y, TW, GRP_H);
+        var range = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + " – " + fmtMD(block[block.length - 1]);
+        leftText(range + " ｜ " + item.name + " 4 天", MARGIN + 8, y + GRP_H / 2 + 0.5, font("700", 11), navy);
+        y += GRP_H;
+
+        /* 表头 */
+        ctx.fillStyle = headBg; ctx.fillRect(MARGIN, y, TW, HEAD_H);
+        for (var hh = 0; hh < heads.length; hh++) centerText(heads[hh], (xs[hh] + xs[hh + 1]) / 2, y + HEAD_H / 2 + 0.5, font("700", 11), headTxt);
+        y += HEAD_H;
+
+        var sReal = 0, sPiece = 0;
+        for (var di = 0; di < SLOTS; di++){
+          var date = block[di] || null;
+          var r = date ? map[date] : null;
+          if (r) { sReal += Number(r.real) || 0; sPiece += Number(r.piece) || 0; }
+          centerText(date ? fmtMD(date) : "", (xs[0] + xs[1]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
+          centerText(r ? (r.shift || "A") : "", (xs[1] + xs[2]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
+          centerText(r ? cleanMachine(r.machine) : "", (xs[2] + xs[3]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
+          centerText(r ? numFmt(r.real) : "", (xs[3] + xs[4]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
+          centerText(r ? numFmt(r.piece) : "", (xs[4] + xs[5]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
+          leftText(r ? String(r.remark || "") : "", xs[5] + 6, y + ROW_H / 2 + 0.5, font("400", 10), mauve);
+          hline(MARGIN, MARGIN + TW, y + ROW_H, grid);
+          y += ROW_H;
+        }
+
+        /* 小计 */
+        ctx.fillStyle = totalBg; ctx.fillRect(MARGIN, y, TW, SUB_H);
+        ctx.save(); ctx.beginPath(); ctx.rect(MARGIN + 2, y, xs[3] - MARGIN - 8, SUB_H); ctx.clip();
+        leftText(subSumShort(block), MARGIN + 8, y + SUB_H / 2 + 0.5, font("700", 10.5), navy);
+        ctx.restore();
+        centerText(numFmt(sReal), (xs[3] + xs[4]) / 2, y + SUB_H / 2 + 0.5, font("700", 10.5), navy);
+        centerText(numFmt(sPiece), (xs[4] + xs[5]) / 2, y + SUB_H / 2 + 0.5, font("700", 10.5), navy);
+        y += SUB_H;
+
+        /* 框线与竖线 */
+        var top = y - (GRP_H + HEAD_H + ROW_H * SLOTS + SUB_H);
+        hline(MARGIN, MARGIN + TW, top, grid);
+        hline(MARGIN, MARGIN + TW, y, grid);
+        vline(MARGIN, top, y, grid);
+        vline(MARGIN + TW, top, y, grid);
+        var gTop = top + GRP_H + HEAD_H;
+        for (var vv = 1; vv < 6; vv++) vline(xs[vv], gTop, y, grid);
+
+        if (gi < pg.length - 1) y += GROUP_GAP;
+      });
+
+      lastCanvases.push(canvas);
+      lastImgUrls.push(canvas.toDataURL("image/png"));
+    });
+
+    lastCanvas = lastCanvases[0];
+    lastImgUrl = lastImgUrls[0];
+
+    var list = document.getElementById("previewList");
+    var imgs = "";
+    for (var k = 0; k < lastImgUrls.length; k++){
+      imgs += '<img src="' + lastImgUrls[k] + '" alt="实绩图片" onclick="openImgViewer(this.src)">';
+      if (lastImgUrls.length > 1) imgs += '<div class="page-tag">第 ' + (k + 1) + ' / ' + lastImgUrls.length + ' 页</div>';
+    }
+    list.innerHTML = imgs;
+    document.getElementById("previewModal").classList.add("show");
+    toast(lastImgUrls.length > 1 ? "已生成 " + lastImgUrls.length + " 页（竖版 A4），长按图片也可保存" : "图片已生成，长按图片也可保存");
+  } catch (e) {
+    alert("生成失败：" + e.message);
+  }
+}
+
+function generateImage(){
+  if (REP_MODE === "port") { generatePortraitImage(); return; }
+  try {
+    var arr = load();
+    if (!arr.length) { alert("没有数据可生成图片"); return; }
+    var rep = buildReport();
+    var allDates = rep.allDates, groups = rep.groups, dayMap = rep.dayMap;
+
+    /* 每 4 组（每侧 4 个四天单元）为一页 */
+    var pages = [];
+    for (var pi = 0; pi < groups.length; pi += PAGE_GROUPS) pages.push(groups.slice(pi, pi + PAGE_GROUPS));
+
+    /* 横版 A4：297×210mm → 逻辑 877×620，dpr2 输出 1754×1240；配色/列宽照样板.xls */
+    var W = 877, H = 620, dpr = 2;
+    var MARGIN = 24, GAP = 16;
+    var COL_W = (W - MARGIN * 2 - GAP) / 2;
+    var TITLE_H = 84, SECTION_H = 15, GRP_H = 15, HEAD_H = 18, ROW_H = 16.5, SUB_H = 18;
+    var GROUP_GAP = 11, SLOTS = 4;
+
+    var ink = "#000000", gray = "#7C8DA6", mauve = "#46556E", navy = "#13325C";
+    var headBg = "#13325C", headTxt = "#FFFFFF";
+    var totalBg = "#DDE7F4", groupBg = "#EDF2FA";
+    var grid = "#D3DEEB", rule = "#8FA3BF";
+    /* 列宽按样板：日期8.98 机台5.32 实作8.98 结料15.68 备注40.65 */
+    var fracs = [0.096, 0.068, 0.086, 0.166, 0.103, 0.481];
+    var heads = ["日期", "班别", "机台", "实作", "结料批数", "备注"];
+    var sections = [
+      { name: "白班", en: "SHIFT A / DAY" },
+      { name: "夜班", en: "SHIFT B / NIGHT" }
+    ];
+
+    lastCanvases = []; lastImgUrls = [];
+
+    pages.forEach(function(pg, pIdx){
+      var canvas = document.createElement("canvas");
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      var ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+
+      function colX(base){
+        var xs = [], acc = base;
+        for (var f = 0; f < fracs.length; f++){ xs.push(acc); acc += COL_W * fracs[f]; }
+        xs.push(base + COL_W);
+        return xs;
+      }
+      function font(w, s){ return w + " " + s + "px 'PingFang SC','Microsoft YaHei',sans-serif"; }
+      function rightText(txt, x, y, f, fill){
+        ctx.textAlign = "right"; ctx.textBaseline = "middle";
+        ctx.fillStyle = fill; ctx.font = f; ctx.fillText(txt, x, y);
+      }
+      function centerText(txt, x, y, f, fill){
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = fill; ctx.font = f; ctx.fillText(txt, x, y);
+      }
+      function leftText(txt, x, y, f, fill, maxW){
+        ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillStyle = fill; ctx.font = f;
+        if (maxW && maxW > 0) ctx.fillText(txt, x, y, maxW); else ctx.fillText(txt, x, y);
+      }
+      /* 1 个设备像素的实心线：对齐设备像素中心，颜色不被抗锯齿稀释 */
+      var DP = 1 / dpr;
+      function sn(v){ return (Math.round(v * dpr - 0.5) + 0.5) / dpr; }
+      function hline(x1, x2, y, color, w){
+        var thick = (w && w > DP) ? w : DP;
+        var yy = (thick > DP) ? y : sn(y);
+        ctx.strokeStyle = color; ctx.lineWidth = thick;
+        ctx.beginPath(); ctx.moveTo(x1, yy); ctx.lineTo(x2, yy); ctx.stroke();
+      }
+      function vline(x, y1, y2, color, w){
+        var thick = (w && w > DP) ? w : DP;
+        var xx = (thick > DP) ? x : sn(x);
+        ctx.strokeStyle = color; ctx.lineWidth = thick;
+        ctx.beginPath(); ctx.moveTo(xx, y1); ctx.lineTo(xx, y2); ctx.stroke();
+      }
+      function box(x, y, w, h, color){
+        hline(x, x + w, y, color); hline(x, x + w, y + h, color);
+        vline(x, y, y + h, color); vline(x + w, y, y + h, color);
+      }
+
+      /* 标题区 */
+      var period = fmtMD(allDates[0]) + "–" + fmtMD(allDates[allDates.length - 1]);
+      leftText("机台实作明细", MARGIN, 20, font("700", 17), "#0E1E38");
+      leftText("MACHINE OUTPUT REPORT", MARGIN + ctx.measureText("机台实作明细").width + 12, 26, font("400", 8.5), gray);
+      rightText("第 " + (pIdx + 1) + " / " + pages.length + " 页 ｜ 共 " + rep.calendar.length + " 天", W - MARGIN, 16, font("400", 9), mauve);
+      rightText("统计周期 " + period + "　实作：颗 ｜ 结料：批", W - MARGIN, 33, font("400", 9), mauve);
+      hline(MARGIN, W - MARGIN, 50, rule, 2 / dpr);
+
+      sections.forEach(function(sec, ci){
+        var bx = MARGIN + ci * (COL_W + GAP);
+        var xs = colX(bx);
+        var y = TITLE_H;
+        var map = dayMap[sec.name];
+
+        /* 分区标题 */
+        leftText(sec.name, bx, y + 5, font("700", 13), navy);
+        leftText(sec.en, bx + ctx.measureText(sec.name).width + 8, y + 8, font("400", 8), gray);
+        y += SECTION_H;
+
+        pg.forEach(function(block, gi){
+          var top = y;
+          /* 单元标题行（白底 + 细框） */
+          ctx.fillStyle = groupBg;
+          ctx.fillRect(bx, y, COL_W, GRP_H);
+          var range = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + " – " + fmtMD(block[block.length - 1]);
+          leftText(range + " ｜ " + sec.name + " 4 天", bx + 6, y + GRP_H / 2 + 0.5, font("700", 9), navy);
+          y += GRP_H;
+
+          /* 列标题栏 */
+          ctx.fillStyle = headBg;
+          ctx.fillRect(bx, y, COL_W, HEAD_H);
+          for (var h = 0; h < heads.length; h++){
+            centerText(heads[h], (xs[h] + xs[h + 1]) / 2, y + HEAD_H / 2 + 0.5, font("700", 9.5), headTxt);
+          }
+          y += HEAD_H;
+
+          var sReal = 0, sPiece = 0;
+          for (var di = 0; di < SLOTS; di++){
+            var date = block[di] || null;
+            var r = date ? map[date] : null;
+            if (r) { sReal += Number(r.real) || 0; sPiece += Number(r.piece) || 0; }
+            var machine = r ? cleanMachine(r.machine) : "";
+            var real = r ? numFmt(r.real) : "";
+            var piece = r ? numFmt(r.piece) : "";
+            var remark = r ? String(r.remark || "") : "";
+
+            var band = r ? (r.shift || "A") : "";
+            centerText(date ? fmtMD(date) : "", (xs[0] + xs[1]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
+            centerText(band, (xs[1] + xs[2]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
+            centerText(machine, (xs[2] + xs[3]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
+            centerText(real, (xs[3] + xs[4]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
+            centerText(piece, (xs[4] + xs[5]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
+            leftText(remark, xs[5] + 5, y + ROW_H / 2 + 0.5, font("400", 8.5), mauve);
+
+            hline(bx, bx + COL_W, y + ROW_H, grid);
+            y += ROW_H;
+          }
+
+          /* 小计行：文字压缩到日期/班别/机台三列内，绝不压到实作数值 */
+          ctx.fillStyle = totalBg;
+          ctx.fillRect(bx, y, COL_W, SUB_H);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(bx + 2, y, Math.max(10, xs[3] - bx - 6), SUB_H);
+          ctx.clip();
+          leftText(subSumShort(block), bx + 6, y + SUB_H / 2 + 0.5, font("700", 9), navy, xs[3] - bx - 12);
+          ctx.restore();
+          centerText(numFmt(sReal), (xs[3] + xs[4]) / 2, y + SUB_H / 2 + 0.5, font("700", 9), navy);
+          centerText(numFmt(sPiece), (xs[4] + xs[5]) / 2, y + SUB_H / 2 + 0.5, font("700", 9), navy);
+          y += SUB_H;
+
+          /* 组标题条：整条一个框，内部不画竖线（与样板一致） */
+box(bx, top, COL_W, GRP_H, grid);
+          /* 表头以下才画竖线；表头是整条深蓝，不分割 */
+          var gTop = top + GRP_H + HEAD_H;
+          vline(bx, gTop, y, grid);
+          vline(bx + COL_W, gTop, y, grid);
+          for (var v = 1; v < 6; v++) vline(xs[v], gTop, y, grid);
+          hline(bx, bx + COL_W, y, grid);
+
+          if (gi < pg.length - 1) y += GROUP_GAP;
+        });
+      });
+
+      lastCanvases.push(canvas);
+      lastImgUrls.push(canvas.toDataURL("image/png"));
+    });
+
+    lastCanvas = lastCanvases[0];
+    lastImgUrl = lastImgUrls[0];
+
+    var list = document.getElementById("previewList");
+    var imgs = "";
+    for (var k = 0; k < lastImgUrls.length; k++){
+      imgs += '<img src="' + lastImgUrls[k] + '" alt="实绩图片" onclick="openImgViewer(this.src)">';
+      if (lastImgUrls.length > 1) imgs += '<div class="page-tag">第 ' + (k + 1) + ' / ' + lastImgUrls.length + ' 页</div>';
+    }
+    list.innerHTML = imgs;
+    document.getElementById("previewModal").classList.add("show");
+    toast(lastImgUrls.length > 1 ? "已生成 " + lastImgUrls.length + " 页，长按图片也可保存" : "图片已生成，长按图片也可保存");
+  } catch (e) {
+    alert("生成失败：" + e.message);
+  }
+}
+
+function downloadPreview(){
+  if (!lastCanvases.length) { alert("请先生成图片"); return; }
+  var n = new Date();
+  function p(x){ return String(x).padStart(2,"0"); }
+  var base = "机台实作明细_" + n.getFullYear() + p(n.getMonth()+1) + p(n.getDate()) + "_" + p(n.getHours()) + p(n.getMinutes()) + p(n.getSeconds());
+  lastCanvases.forEach(function(cv, i){
+    setTimeout(function(){
+      var fname = base + (lastCanvases.length > 1 ? "_第" + (i + 1) + "页" : "") + ".png";
+      cv.toBlob(function(blob){
+        if (!blob) { window.open(lastImgUrls[i], "_blank"); return; }
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url; a.download = fname;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 30000);
+      }, "image/png");
+    }, i * 500);
+  });
+  if (lastCanvases.length > 1) toast("共 " + lastCanvases.length + " 张，若未自动下载可长按图片保存");
+}
+
+function fallbackSave(){
+  if (!lastImgUrl) return;
+  window.open(lastImgUrl, "_blank");
+}
+
+/* ===== 图片全屏查看（双指缩放/拖动/双击） ===== */
+var ivState = { scale: 1, tx: 0, ty: 0, rot: 0, sDist: 0, sScale: 1, sX: 0, sY: 0, sTx: 0, sTy: 0, tapTime: 0 };
+
+function ivApply(){
+  var img = document.getElementById("imgViewerImg");
+  if (!img) return;
+  img.style.transform = "translate(" + ivState.tx + "px," + ivState.ty + "px) rotate(" + ivState.rot + "deg) scale(" + ivState.scale + ")";
+}
+function ivReset(){
+  ivState.scale = 1; ivState.tx = 0; ivState.ty = 0; ivState.rot = 0; ivApply();
+}
+function ivRotate(){
+  var box = document.getElementById("imgViewer");
+  var img = document.getElementById("imgViewerImg");
+  ivState.rot = ivState.rot === 0 ? -90 : (ivState.rot === -90 ? 90 : 0);
+  ivState.tx = 0; ivState.ty = 0;
+  if (ivState.rot !== 0 && box && img && img.clientWidth && img.clientHeight){
+    var fit = Math.min(box.clientWidth / img.clientHeight, box.clientHeight / img.clientWidth);
+    ivState.scale = Math.min(3, Math.max(1, fit));
+  } else {
+    ivState.scale = 1;
+  }
+  ivApply();
+}
+function ivClamp(){
+  var img = document.getElementById("imgViewerImg");
+  var box = document.getElementById("imgViewer");
+  if (!img || !box) return;
+  var overX = Math.max(0, (img.clientWidth * ivState.scale - box.clientWidth) / 2);
+  var overY = Math.max(0, (img.clientHeight * ivState.scale - box.clientHeight) / 2);
+  if (ivState.tx > overX) ivState.tx = overX;
+  if (ivState.tx < -overX) ivState.tx = -overX;
+  if (ivState.ty > overY) ivState.ty = overY;
+  if (ivState.ty < -overY) ivState.ty = -overY;
+}
+function ivZoom(scale, cx, cy){
+  var next = Math.min(5, Math.max(1, scale));
+  var box = document.getElementById("imgViewer");
+  var ratio = next / ivState.scale;
+  if (cx == null){ cx = box.clientWidth / 2; cy = box.clientHeight / 2; }
+  ivState.tx = (ivState.tx - (cx - box.clientWidth / 2)) * ratio + (cx - box.clientWidth / 2);
+  ivState.ty = (ivState.ty - (cy - box.clientHeight / 2)) * ratio + (cy - box.clientHeight / 2);
+  ivState.scale = next;
+  if (next <= 1){ ivState.tx = 0; ivState.ty = 0; }
+  ivClamp(); ivApply();
+}
+function openImgViewer(src){
+  var box = document.getElementById("imgViewer");
+  var img = document.getElementById("imgViewerImg");
+  if (!box || !img || !src) return;
+  img.src = src;
+  ivReset();
+  box.classList.add("show");
+  document.body.style.overflow = "hidden";
+}
+function closeImgViewer(){
+  var box = document.getElementById("imgViewer");
+  if (!box) return;
+  box.classList.remove("show");
+  document.getElementById("imgViewerImg").src = "";
+  document.body.style.overflow = "";
+  ivReset();
+}
+(function bindImgViewer(){
+  var box = document.getElementById("imgViewer");
+  if (!box) return;
+  function dist(t){
+    var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  box.addEventListener("touchstart", function(e){
+    if (e.touches.length === 2){
+      ivState.sDist = dist(e.touches); ivState.sScale = ivState.scale;
+      ivState.sTx = ivState.tx; ivState.sTy = ivState.ty;
+    } else if (e.touches.length === 1){
+      ivState.sX = e.touches[0].clientX; ivState.sY = e.touches[0].clientY;
+      ivState.sTx = ivState.tx; ivState.sTy = ivState.ty;
+      var now = Date.now();
+      if (now - ivState.tapTime < 280){
+        ivZoom(ivState.scale > 1.05 ? 1 : 2.5);
+        ivState.tapTime = 0;
+      } else {
+        ivState.tapTime = now;
+      }
+    }
+  }, { passive: true });
+  box.addEventListener("touchmove", function(e){
+    if (e.touches.length === 2 && ivState.sDist){
+      e.preventDefault();
+      var d = dist(e.touches);
+      ivState.scale = Math.min(5, Math.max(1, ivState.sScale * (d / ivState.sDist)));
+      if (ivState.scale <= 1){ ivState.tx = 0; ivState.ty = 0; }
+      else { ivState.tx = ivState.sTx; ivState.ty = ivState.sTy; }
+      ivApply();
+    } else if (e.touches.length === 1 && ivState.scale > 1.02){
+      e.preventDefault();
+      ivState.tx = ivState.sTx + (e.touches[0].clientX - ivState.sX);
+      ivState.ty = ivState.sTy + (e.touches[0].clientY - ivState.sY);
+      ivClamp(); ivApply();
+    }
+  }, { passive: false });
+  box.addEventListener("touchend", function(e){
+    if (e.touches.length === 0){ ivState.sDist = 0; ivClamp(); ivApply(); }
+  }, { passive: true });
+})();
+
+function closePreview(){
+  document.getElementById("previewModal").classList.remove("show");
+}
+
+function buildReportHTML(rep){
+  if (REP_MODE === "port") return buildReportHTMLPortrait(rep);
+  var allDates = rep.allDates, groups = rep.groups, dayMap = rep.dayMap;
+  var period = fmtMD(allDates[0]) + "–" + fmtMD(allDates[allDates.length - 1]);  var heads = ["日期", "班别", "机台", "实作", "结料批数", "备注"];
+  var sections = [
+    { name: "白班", en: "SHIFT A / DAY" },
+    { name: "夜班", en: "SHIFT B / NIGHT" }
+  ];
+  var SLOTS = 4;
+
+  var h = '<div class="rep-title"><h2>机台实作明细</h2>' +
+    '<div class="meta">共 ' + rep.calendar.length + ' 天 ｜ 白班 / 夜班<br>统计周期 ' + period + '　　实作：颗　结料：批</div></div>';
+  h += '<div class="rep-cols">';
+
+  sections.forEach(function(sec){
+    var map = dayMap[sec.name];
+    h += '<div class="rep-col"><h3>' + esc(sec.name) + ' <small style="font-weight:300;color:#46556E;font-size:12px">' + sec.en + '</small></h3>';
+
+    groups.forEach(function(block){
+      var range = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + " – " + fmtMD(block[block.length - 1]);
+      h += '<div class="rep-group"><table><colgroup><col style="width:9.5%"><col style="width:7%"><col style="width:9%"><col style="width:16%"><col style="width:12%"><col style="width:46.5%"></colgroup>';
+      h += '<tr><td class="grp-title" colspan="6">' + esc(range) + ' ｜ ' + esc(sec.name) + ' 4 天</td></tr>';
+      h += '<tr class="rep-head">';
+      heads.forEach(function(hd, hi){
+        h += '<th style="white-space:nowrap;text-align:center">' + esc(hd) + '</th>';
+      });
+      h += '</tr>';
+
+      var sReal = 0, sPiece = 0;
+      for (var di = 0; di < SLOTS; di++){
+        var date = block[di] || null;
+        var r = date ? map[date] : null;
+        if (r) { sReal += Number(r.real) || 0; sPiece += Number(r.piece) || 0; }
+        var machine = r ? cleanMachine(r.machine) : "";
+        var real = r ? numFmt(r.real) : "";
+        var piece = r ? numFmt(r.piece) : "";
+        var remark = r ? String(r.remark || "") : "";
+        h += '<tr>' +
+          '<td style="white-space:nowrap">' + (date ? fmtMD(date) : "") + '</td>' +
+          '<td style="white-space:nowrap">' + esc(r ? (r.shift || "A") : "") + '</td>' +
+          '<td style="white-space:nowrap">' + esc(machine) + '</td>' +
+          '<td class="c">' + esc(real) + '</td>' +
+          '<td class="c">' + esc(piece) + '</td>' +
+          '<td class="l">' + esc(remark) + '</td>' +
+          '</tr>';
+      }
+      h += '<tr class="subtotal">' +
+        '<td class="subc" colspan="3">' + esc(subSumShort(block)) + '</td>' +
+        '<td class="c">' + numFmt(sReal) + '</td>' +
+        '<td class="c">' + numFmt(sPiece) + '</td>' +
+        '<td></td>' +
+        '</tr>';
+      h += '</table></div>';
+    });
+
+    h += '</div>';
+  });
+
+  h += '</div>';
+  return h;
+}
+
+function buildReportHTMLPortrait(rep){
+  var allDates = rep.allDates, groups = rep.groups, dayMap = rep.dayMap;
+  var period = fmtMD(allDates[0]) + "–" + fmtMD(allDates[allDates.length - 1]);
+  var heads = ["日期", "班别", "机台", "实作", "结料批数", "备注"];
+  var SLOTS = 4;
+  /* 序列：白4、夜4、白4、夜4…… 每 4 组一页 */
+  var seq = [];
+  groups.forEach(function(b){
+    seq.push({ name: "白班", block: b });
+    seq.push({ name: "夜班", block: b });
+  });
+  var pages = [], PG = 4;
+  for (var i = 0; i < seq.length; i += PG) pages.push(seq.slice(i, i + PG));
+
+  var h = '<div class="rep-title"><h2>机台实作明细</h2>' +
+    '<div class="meta">共 ' + rep.calendar.length + ' 天 ｜ 白班 / 夜班<br>统计周期 ' + period + '　　实作：颗　结料：批</div></div>';
+
+  pages.forEach(function(pg, pi){
+    h += '<div class="rep-port-page">';
+    h += '<div class="rep-port-mark">第 ' + (pi + 1) + ' / ' + pages.length + ' 页</div>';
+    pg.forEach(function(item){
+      var map = dayMap[item.name], block = item.block;
+      var range = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + " – " + fmtMD(block[block.length - 1]);
+      h += '<div class="rep-group"><table><colgroup><col style="width:11%"><col style="width:8%"><col style="width:10%"><col style="width:17%"><col style="width:14%"><col style="width:40%"></colgroup>';
+      h += '<tr><td class="grp-title" colspan="6">' + esc(range) + ' ｜ ' + esc(item.name) + ' 4 天</td></tr>';
+      h += '<tr class="rep-head">' + heads.map(function(hd){ return '<th style="text-align:center;white-space:nowrap">' + esc(hd) + '</th>'; }).join("") + '</tr>';
+      var sReal = 0, sPiece = 0;
+      for (var di = 0; di < SLOTS; di++){
+        var date = block[di] || null;
+        var r = date ? map[date] : null;
+        if (r) { sReal += Number(r.real) || 0; sPiece += Number(r.piece) || 0; }
+        h += '<tr>'
+          + '<td style="white-space:nowrap">' + (date ? fmtMD(date) : "") + '</td>'
+          + '<td>' + esc(r ? (r.shift || "A") : "") + '</td>'
+          + '<td>' + esc(r ? cleanMachine(r.machine) : "") + '</td>'
+          + '<td class="c">' + (r ? numFmt(r.real) : "") + '</td>'
+          + '<td class="c">' + (r ? numFmt(r.piece) : "") + '</td>'
+          + '<td class="l">' + esc(r ? String(r.remark || "") : "") + '</td>'
+          + '</tr>';
+      }
+      h += '<tr class="subtotal"><td class="subc" colspan="3">' + esc(subSumShort(block)) + '</td>'
+        + '<td class="c">' + numFmt(sReal) + '</td><td class="c">' + numFmt(sPiece) + '</td><td></td></tr>';
+      h += '</table></div>';
+    });
+    h += '</div>';
+  });
+  return h;
+}
+
+function numStyle(v, sub) {
+  var n = Number(v) || 0;
+  var isInt = Math.abs(n - Math.round(n)) < 1e-9;
+  var base = isInt ? 'r' : 'r2';
+  return sub ? 's' + base : base;
+}
+function subSumRange(block) {
+  if (!block[0] || !block[block.length - 1]) return "";
+  return fmtMD(block[0]) + "–" + fmtMD(block[block.length - 1]);
+}
+function subSumText(block) {
+  if (!block[0] || !block[block.length - 1]) return "小计";
+  var full = "小计 " + fmtMD(block[0]) + "–" + fmtMD(block[block.length - 1]);
+  if (full.length <= 40) return full;
+  return "小计 " + shortRange(block[0], block[block.length - 1]);
+}
+function shortRange(a, b) {
+  var A = fmtMD(a), B = fmtMD(b);
+  var pa = A.split("."), pb = B.split(".");
+  if (pa.length === 2 && pb.length === 2 && pa[0] === pb[0]) return A + "–" + pb[1];
+  return A + "–" + B;
+}
+/* 小计行的紧凑文本：同月省略重复月份，跨月保留完整，确保不挤到数值列 */
+function subSumShort(block) {
+  if (!block || !block[0] || !block[block.length - 1]) return "小计";
+  return "小计 " + shortRange(block[0], block[block.length - 1]);
+}
+function xe(v){ return String(v == null ? "" : v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+function downloadTableReport(){
+  var rep = buildReport();
+  if (!rep.arr.length) { alert("没有数据可生成表格"); return; }
+  var groups = rep.groups, dayMap = rep.dayMap, allDates = rep.allDates, calendar = rep.calendar;
+  var pages = [];
+  for (var i = 0; i < groups.length; i += PAGE_GROUPS) pages.push(groups.slice(i, i + PAGE_GROUPS));
+  var period = fmtMD(allDates[0]) + "–" + fmtMD(allDates[allDates.length - 1]);
+
+  var BORD = '<Borders>' +
+    '<Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D3DEEB"/>' +
+    '<Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D3DEEB"/>' +
+    '<Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D3DEEB"/>' +
+    '</Borders>';
+  var BORD4 = '<Borders>' +
+    '<Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D3DEEB"/>' +
+    '<Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D3DEEB"/>' +
+    '<Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D3DEEB"/>' +
+    '<Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D3DEEB"/>' +
+    '</Borders>';
+
+  var xml = '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<?mso-application progid="Excel.Sheet"?>' +
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
+    '<Styles>' +
+    '<Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="10"/></Style>' +
+    '<Style ss:ID="t"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="16" ss:Bold="1" ss:Color="#0E1E38"/></Style>' +
+    '<Style ss:ID="en"><Alignment ss:Horizontal="Left" ss:Vertical="Bottom"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Color="#7C8DA6"/></Style>' +
+    '<Style ss:ID="m"><Alignment ss:Horizontal="Right" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Color="#46556E"/></Style>' +
+    '<Style ss:ID="ln"><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#8FA3BF"/></Borders></Style>' +
+    '<Style ss:ID="sec"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="14" ss:Bold="1" ss:Color="#13325C"/></Style>' +
+    '<Style ss:ID="en2"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="8" ss:Color="#7C8DA6"/></Style>' +
+    '<Style ss:ID="sec0"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="11"/></Style>' +
+    '<Style ss:ID="g"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Bold="1" ss:Color="#13325C"/><Interior ss:Color="#EDF2FA" ss:Pattern="Solid"/>' + BORD4 + '</Style>' +
+    '<Style ss:ID="h"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="10" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#13325C" ss:Pattern="Solid"/></Style>' +
+    '<Style ss:ID="c"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="10"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
+    '<Style ss:ID="r"><Alignment ss:Horizontal="Right" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="10"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
+    '<Style ss:ID="l"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Color="#46556E"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
+    '<Style ss:ID="s"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Bold="1" ss:Color="#13325C"/><Interior ss:Color="#DDE7F4" ss:Pattern="Solid"/>' + BORD4 + '</Style>' +
+    '<Style ss:ID="sr"><Alignment ss:Horizontal="Right" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Bold="1" ss:Color="#13325C"/><Interior ss:Color="#DDE7F4" ss:Pattern="Solid"/>' + BORD + '</Style>' +
+    '<Style ss:ID="sc"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Bold="1" ss:Color="#13325C"/><Interior ss:Color="#DDE7F4" ss:Pattern="Solid"/>' + BORD + '</Style>' +
+    '</Styles>';
+
+  function sideRows(secName, pg){
+    var map = dayMap[secName] || {};
+    var rows = [];
+    pg.forEach(function(block, gi){
+      var range = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + " – " + fmtMD(block[block.length - 1]);
+      rows.push('<Cell ss:MergeAcross="5" ss:StyleID="g"><Data ss:Type="String">' + xe(range + " ｜ " + secName + " 4 天") + '</Data></Cell>');
+
+      var hd = "";
+      ["日期", "班别", "机台", "实作", "结料批数", "备注"].forEach(function(t){
+        hd += '<Cell ss:StyleID="h"><Data ss:Type="String">' + t + '</Data></Cell>';
+      });
+      rows.push(hd);
+
+      var sR = 0, sP = 0;
+      for (var di = 0; di < 4; di++){
+        var date = block[di] || null;
+        var r = date ? map[date] : null;
+        if (r) { sR += Number(r.real) || 0; sP += Number(r.piece) || 0; }
+        var row = '';
+        row += '<Cell ss:StyleID="c"><Data ss:Type="String">' + (date ? fmtMD(date) : "") + '</Data></Cell>';
+        row += '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(r ? (r.shift || "A") : "") + '</Data></Cell>';
+        row += '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(r ? cleanMachine(r.machine) : "") + '</Data></Cell>';
+        row += r ? '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(numFmt(r.real)) + '</Data></Cell>' : '<Cell ss:StyleID="c"/>';
+        row += r ? '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(numFmt(r.piece)) + '</Data></Cell>' : '<Cell ss:StyleID="c"/>';
+        row += '<Cell ss:StyleID="l"><Data ss:Type="String">' + xe(r ? (r.remark || "") : "") + '</Data></Cell>';
+        rows.push(row);
+      }
+
+      rows.push(
+        '<Cell ss:MergeAcross="2" ss:StyleID="s"><Data ss:Type="String">' + xe(subSumText(block)) + '</Data></Cell>' +
+        '<Cell ss:StyleID="sc"><Data ss:Type="String">' + xe(numFmt(sR)) + '</Data></Cell>' +
+        '<Cell ss:StyleID="sc"><Data ss:Type="String">' + xe(numFmt(sP)) + '</Data></Cell>' +
+        '<Cell ss:StyleID="s"/>'
+      );
+
+      if (gi < pg.length - 1) rows.push("");
+    });
+    return rows;
+  }
+
+  /* 单工作表内按页分块，块之间插分页符，保证列宽全表一致 */
+  xml += '<Worksheet ss:Name="机台实作明细"><Table ss:ExpandedColumnCount="13" x:FullColumns="1" ss:DefaultRowHeight="16">';
+  xml += '<Column ss:Width="51"/><Column ss:Width="34"/><Column ss:Width="38"/><Column ss:Width="80"/><Column ss:Width="48"/><Column ss:Width="199"/>' +
+         '<Column ss:Width="9"/>' +
+         '<Column ss:Width="51"/><Column ss:Width="34"/><Column ss:Width="38"/><Column ss:Width="80"/><Column ss:Width="48"/><Column ss:Width="199"/>';
+
+  var rowNo = 0;
+  var breaks = [];
+
+  pages.forEach(function(pg, pi){
+    xml += '<Row ss:Height="26">' +
+      '<Cell ss:MergeAcross="2" ss:StyleID="t"><Data ss:Type="String">机台实作明细</Data></Cell>' +
+      '<Cell ss:MergeAcross="2" ss:StyleID="en"><Data ss:Type="String">MACHINE OUTPUT REPORT</Data></Cell>' +
+      '<Cell ss:MergeAcross="6" ss:StyleID="m"><Data ss:Type="String">' + xe("第 " + (pi + 1) + " / " + pages.length + " 页 ｜ 共 " + calendar.length + " 天") + '</Data></Cell>' +
+      '</Row>'; rowNo++;
+    xml += '<Row ss:Height="16">' +
+      '<Cell ss:MergeAcross="5" ss:StyleID="m"/>' +
+      '<Cell ss:MergeAcross="6" ss:StyleID="m"><Data ss:Type="String">' + xe("统计周期 " + period + "　实作：颗 ｜ 结料：批　S版") + '</Data></Cell>' +
+      '</Row>'; rowNo++;
+    xml += '<Row ss:Height="5"><Cell ss:MergeAcross="12" ss:StyleID="ln"/></Row>'; rowNo++;
+    xml += '<Row ss:Height="22">' +
+      '<Cell ss:StyleID="sec"><Data ss:Type="String">白班</Data></Cell>' +
+      '<Cell ss:MergeAcross="1" ss:StyleID="en2"><Data ss:Type="String">SHIFT A / DAY</Data></Cell>' +
+      '<Cell ss:StyleID="sec0"/><Cell ss:StyleID="sec0"/><Cell ss:StyleID="sec0"/><Cell ss:StyleID="sec0"/>' +
+      '<Cell ss:StyleID="sec"><Data ss:Type="String">夜班</Data></Cell>' +
+      '<Cell ss:MergeAcross="1" ss:StyleID="en2"><Data ss:Type="String">SHIFT B / NIGHT</Data></Cell>' +
+      '<Cell ss:StyleID="sec0"/><Cell ss:StyleID="sec0"/><Cell ss:StyleID="sec0"/>' +
+      '</Row>'; rowNo++;
+
+    var L = sideRows("白班", pg), R = sideRows("夜班", pg);
+    for (var k = 0; k < L.length; k++){
+      if (L[k] === "" && R[k] === "") xml += '<Row ss:Height="12"/>';
+      else {
+        var _h = 18;
+        if (L[k].indexOf('StyleID="g"') > -1 || R[k].indexOf('StyleID="g"') > -1) _h = 16;
+        else if (L[k].indexOf('StyleID="s"') > -1 || R[k].indexOf('StyleID="s"') > -1) _h = 20;
+        else if (L[k].indexOf('StyleID="h"') > -1 || R[k].indexOf('StyleID="h"') > -1) _h = 20;
+        xml += '<Row ss:Height="' + _h + '">' + L[k] + '<Cell/>' + R[k] + '</Row>';
+      }
+      rowNo++;
+    }
+
+    if (pi < pages.length - 1){
+      breaks.push(rowNo);
+    }
+  });
+
+  xml += '</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><DoNotDisplayGridlines/>';
+  if (breaks.length){
+    xml += '<PageBreaks><RowBreaks>';
+    breaks.forEach(function(b){ xml += '<RowBreak><Row>' + b + '</Row></RowBreak>'; });
+    xml += '</RowBreaks></PageBreaks>';
+  }
+  xml += '<PageSetup><Layout x:Orientation="Landscape" x:CenterHorizontal="1"/><PageMargins x:Bottom="0.4" x:Left="0.25" x:Right="0.25" x:Top="0.4" x:Header="0" x:Footer="0"/></PageSetup>' +
+    '<FitToPage/><Print><ValidPrinterInfo/><PaperSizeIndex>9</PaperSizeIndex><Scale>100</Scale><FitWidth>1</FitWidth><FitHeight>0</FitHeight><PaperSizeName>A4</PaperSizeName></Print>' +
+    '</WorksheetOptions></Worksheet>';
+
+  xml += '</Workbook>';
+
+  var blob = new Blob([xml], { type: "application/vnd.ms-excel;charset=utf-8" });
+  var url = URL.createObjectURL(blob);
+  var n = new Date();
+  function p(x){ return String(x).padStart(2, "0"); }
+  var fname = "机台实作明细S_" + n.getFullYear() + p(n.getMonth()+1) + p(n.getDate()) + "_" + p(n.getHours()) + p(n.getMinutes()) + p(n.getSeconds()) + ".xls";
+  var a = document.createElement("a");
+  a.href = url; a.download = fname;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 30000);
+  toast("已导出 " + fname + "（共 " + pages.length + " 页）");
+}
+
+/* ===== 真 .xlsx 导出（微信可直接预览） ===== */
+/*XLSX_START*/
+var CRC_TABLE = (function(){
+  var t = new Array(256);
+  for (var n = 0; n < 256; n++){
+    var c = n;
+    for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(buf){
+  var c = 0xFFFFFFFF;
+  for (var i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function strToU8(s){
+  var out = [], i, c;
+  for (i = 0; i < s.length; i++){
+    c = s.charCodeAt(i);
+    if (c < 0x80) out.push(c);
+    else if (c < 0x800) out.push(0xC0 | (c >> 6), 0x80 | (c & 0x3F));
+    else if (c < 0xD800 || c >= 0xE000) out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F));
+    else { i++; c = 0x10000 + (((c & 0x3FF) << 10) | (s.charCodeAt(i) & 0x3FF)); out.push(0xF0 | (c >> 18), 0x80 | ((c >> 12) & 0x3F), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F)); }
+  }
+  return new Uint8Array(out);
+}
+function zipStore(files){
+  var parts = [], central = [], offset = 0;
+  var now = new Date();
+  var dosTime = ((now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2)) & 0xFFFF;
+  var dosDate = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+  function u16(v){ return [v & 0xFF, (v >>> 8) & 0xFF]; }
+  function u32(v){ return [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF]; }
+  files.forEach(function(f){
+    var name = strToU8(f.name), data = f.data, crc = crc32(data);
+    var lh = [].concat([0x50,0x4B,0x03,0x04], u16(20), u16(0), u16(0), u16(dosTime), u16(dosDate),
+      u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0));
+    var head = new Uint8Array(lh);
+    parts.push(head, name, data);
+    central.push({ name: name, crc: crc, size: data.length, offset: offset });
+    offset += head.length + name.length + data.length;
+  });
+  var cdStart = offset, cdSize = 0;
+  central.forEach(function(c){
+    var ch = [].concat([0x50,0x4B,0x01,0x02], u16(20), u16(20), u16(0), u16(0), u16(dosTime), u16(dosDate),
+      u32(c.crc), u32(c.size), u32(c.size), u16(c.name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(c.offset));
+    var head = new Uint8Array(ch);
+    parts.push(head, c.name);
+    cdSize += head.length + c.name.length;
+  });
+  var eocd = new Uint8Array([].concat([0x50,0x4B,0x05,0x06], u16(0), u16(0), u16(files.length), u16(files.length),
+    u32(cdSize), u32(cdStart), u16(0)));
+  parts.push(eocd);
+  var total = parts.reduce(function(s, p){ return s + p.length; }, 0);
+  var out = new Uint8Array(total), pos = 0;
+  parts.forEach(function(p){ out.set(p, pos); pos += p.length; });
+  return out;
+}
+function xmlEsc(v){
+  return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function colName(n){
+  var s = "";
+  while (n > 0){ var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+/* rep = buildReport()；rows: [{cells:[{v,type}], style, merge}] */
+function buildXlsx(rep){
+  var LC = ["A", "B", "C", "D", "E", "F"];
+  var RC = ["H", "I", "J", "K", "L", "M"];
+  var rows = [], merges = [];
+  function cell(c, v, t, s){ return { c: c, v: v, t: t, s: s }; }
+  function addRow(cells, ht){ rows.push({ cells: cells || [], ht: ht || 18 }); }
+  var period = rep.allDates.length ? (fmtMD(rep.allDates[0]) + "–" + fmtMD(rep.allDates[rep.allDates.length - 1])) : "";
+
+  merges.push("A1:C1", "D1:F1", "H1:M1");
+  addRow([cell("A", "机台实作明细", "s", 1), cell("D", "MACHINE OUTPUT REPORT", "s", 2), cell("H", "共 " + rep.calendar.length + " 天 ｜ 白班 / 夜班", "s", 3)], 30);
+  merges.push("H2:M2");
+  addRow([cell("H", "统计周期 " + period + "　实作：颗 ｜ 结料：批", "s", 3)], 16);
+  merges.push("A3:M3");
+  addRow([cell("A", "", "s", 5)], 6);
+  merges.push("B4:D4", "I4:K4");
+  addRow([cell("A", "白班", "s", 4), cell("B", "SHIFT A / DAY", "s", 6), cell("H", "夜班", "s", 4), cell("I", "SHIFT B / NIGHT", "s", 6)], 22);
+
+  var pages = [];
+  for (var pi = 0; pi < rep.groups.length; pi += PAGE_GROUPS) pages.push(rep.groups.slice(pi, pi + PAGE_GROUPS));
+  var breaks = [];
+  var HD = ["日期", "班别", "机台", "实作", "结料批数", "备注"];
+
+  pages.forEach(function(pg, pgi){
+    pg.forEach(function(block, gi){
+      var rn = rows.length + 1;
+      var rng = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + " – " + fmtMD(block[block.length - 1]);
+      merges.push("A" + rn + ":F" + rn, "H" + rn + ":M" + rn);
+      addRow([cell("A", rng + " ｜ 白班 4 天", "s", 7), cell("H", rng + " ｜ 夜班 4 天", "s", 7)], 18);
+
+      var hc = [];
+      LC.forEach(function(L, i){ hc.push(cell(L, HD[i], "s", 8)); });
+      RC.forEach(function(R, i){ hc.push(cell(R, HD[i], "s", 8)); });
+      addRow(hc, 20);
+
+      var sums = { "白班": { r: 0, p: 0 }, "夜班": { r: 0, p: 0 } };
+      for (var di = 0; di < 4; di++){
+        var dc = [];
+        ["白班", "夜班"].forEach(function(sec){
+          var cols = (sec === "白班") ? LC : RC;
+          var date = block[di] || null;
+          var r = date ? rep.dayMap[sec][date] : null;
+          if (r) { sums[sec].r += Number(r.real) || 0; sums[sec].p += Number(r.piece) || 0; }
+          dc.push(cell(cols[0], date ? fmtMD(date) : "", "s", 9));
+          dc.push(cell(cols[1], r ? (r.shift || "A") : "", "s", 9));
+          dc.push(cell(cols[2], r ? cleanMachine(r.machine) : "", "s", 9));
+          dc.push(cell(cols[3], r ? (Number(r.real) || 0) : "", r ? "n" : "s", r ? 14 : 9));
+          dc.push(cell(cols[4], r ? (Number(r.piece) || 0) : "", r ? "n" : "s", r ? 14 : 9));
+          dc.push(cell(cols[5], r ? (r.remark || "") : "", "s", 11));
+        });
+        addRow(dc, 18);
+      }
+
+      var rs = rows.length + 1;
+      merges.push("A" + rs + ":C" + rs, "H" + rs + ":J" + rs);
+      var st = subSumShort(block);
+      addRow([
+        cell("A", st, "s", 12), cell("D", sums["白班"].r, "n", 15), cell("E", sums["白班"].p, "n", 15), cell("F", "", "s", 12),
+        cell("H", st, "s", 12), cell("K", sums["夜班"].r, "n", 15), cell("L", sums["夜班"].p, "n", 15), cell("M", "", "s", 12)
+      ], 20);
+
+      if (gi < pg.length - 1) addRow([], 10);
+    });
+    if (pgi < pages.length - 1) breaks.push(rows.length);
+  });
+
+  var sheetRows = rows.map(function(row, ri){
+    var rn = ri + 1;
+    var cs = row.cells.map(function(c){
+      var ref = c.c + rn;
+      var s = ' s="' + c.s + '"';
+      if (c.t === "n" && c.v !== "") return '<c r="' + ref + '"' + s + '><v>' + c.v + '</v></c>';
+      if (c.v === "") return '<c r="' + ref + '"' + s + '/>';
+      return '<c r="' + ref + '"' + s + ' t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(c.v) + '</t></is></c>';
+    }).join("");
+    return '<row r="' + rn + '" ht="' + row.ht + '" customHeight="1">' + cs + '</row>';
+  }).join("");
+
+  var mergeXml = merges.length ? '<mergeCells count="' + merges.length + '">' + merges.map(function(m){ return '<mergeCell ref="' + m + '"/>'; }).join("") + '</mergeCells>' : "";
+  var breakXml = breaks.length ? '<rowBreaks count="' + breaks.length + '" manualBreakCount="' + breaks.length + '">' +
+    breaks.map(function(b){ return '<brk id="' + b + '" max="16383" man="1"/>'; }).join("") + '</rowBreaks>' : "";
+
+  var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
+    '<cols><col min="1" max="1" width="9" customWidth="1"/><col min="2" max="2" width="5" customWidth="1"/>' +
+    '<col min="3" max="3" width="9" customWidth="1"/><col min="4" max="4" width="11" customWidth="1"/>' +
+    '<col min="5" max="5" width="9" customWidth="1"/><col min="6" max="6" width="26" customWidth="1"/>' +
+    '<col min="7" max="7" width="2" customWidth="1"/>' +
+    '<col min="8" max="8" width="9" customWidth="1"/><col min="9" max="9" width="5" customWidth="1"/>' +
+    '<col min="10" max="10" width="9" customWidth="1"/><col min="11" max="11" width="11" customWidth="1"/>' +
+    '<col min="12" max="12" width="9" customWidth="1"/><col min="13" max="13" width="26" customWidth="1"/></cols>' +
+    '<sheetData>' + sheetRows + '</sheetData>' + mergeXml + breakXml +
+    '<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>' +
+    '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' +
+    '</worksheet>';
+
+  var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>' +
+    '<fonts count="8">' +
+    '<font><sz val="10"/><name val="微软雅黑"/></font>' +
+    '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="微软雅黑"/></font>' +
+    '<font><sz val="9"/><color rgb="FF46556E"/><name val="微软雅黑"/></font>' +
+    '<font><b/><sz val="10"/><color rgb="FF13325C"/><name val="微软雅黑"/></font>' +
+    '<font><b/><sz val="16"/><color rgb="FF0E1E38"/><name val="微软雅黑"/></font>' +
+    '<font><sz val="9"/><color rgb="FF7C8DA6"/><name val="微软雅黑"/></font>' +
+    '<font><b/><sz val="12"/><color rgb="FF13325C"/><name val="微软雅黑"/></font>' +
+    '<font><sz val="8"/><color rgb="FF7C8DA6"/><name val="微软雅黑"/></font>' +
+    '</fonts>' +
+    '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FF13325C"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFDDE7F4"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFEDF2FA"/><bgColor indexed="64"/></patternFill></fill>' +
+    '</fills>' +
+    '<borders count="3"><border/><border>' +
+    '<left style="thin"><color rgb="FFD3DEEB"/></left><right style="thin"><color rgb="FFD3DEEB"/></right>' +
+    '<top style="thin"><color rgb="FFD3DEEB"/></top><bottom style="thin"><color rgb="FFD3DEEB"/></bottom>' +
+    '</border><border><bottom style="medium"><color rgb="FF8FA3BF"/></bottom></border></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="16">' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+    '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment horizontal="left" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment horizontal="left" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment horizontal="right" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="6" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment horizontal="left" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="5" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1"><alignment horizontal="left" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="7" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment horizontal="left" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="left" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyNumberFormat="1"><alignment horizontal="right" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"><alignment horizontal="left" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="left" vertical="center"/></xf>' +
+    '<xf numFmtId="164" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1"><alignment horizontal="right" vertical="center"/></xf>' +
+    '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyNumberFormat="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="164" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '</cellXfs>' +
+    '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+    '</styleSheet>';
+
+  var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    '</Types>';
+  var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+    '</Relationships>';
+  var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<sheets><sheet name="机台实作明细" sheetId="1" r:id="rId1"/></sheets></workbook>';
+  var wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+    '</Relationships>';
+
+  return zipStore([
+    { name: "[Content_Types].xml", data: strToU8(ct) },
+    { name: "_rels/.rels", data: strToU8(rels) },
+    { name: "xl/workbook.xml", data: strToU8(wb) },
+    { name: "xl/_rels/workbook.xml.rels", data: strToU8(wbRels) },
+    { name: "xl/styles.xml", data: strToU8(styles) },
+    { name: "xl/worksheets/sheet1.xml", data: strToU8(sheet) }
+  ]);
+}
+
+/*XLSX_END*/
+
+function xlsxBlob(){
+  var rep = buildReport();
+  if (!rep.arr.length) return null;
+  var bytes = buildXlsx(rep);
+  var blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  var n = new Date();
+  function p(x){ return String(x).padStart(2, "0"); }
+  var fname = "机台实作明细S_" + n.getFullYear() + p(n.getMonth()+1) + p(n.getDate()) + "_" + p(n.getHours()) + p(n.getMinutes()) + p(n.getSeconds()) + ".xlsx";
+  return { blob: blob, fname: fname };
+}
+function downloadExcelXlsx(){
+  var x = xlsxBlob();
+  if (!x){ alert("没有数据可导出"); return; }
+  var url = URL.createObjectURL(x.blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = x.fname;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 30000);
+  toast("已下载 " + x.fname);
+}
+function shareExcelXlsx(){
+  var x;
+  try {
+    x = xlsxBlob();
+    if (!x){ alert("没有数据可导出"); return; }
+    var file = (typeof File === "function") ? new File([x.blob], x.fname, { type: x.blob.type }) : null;
+    var canFileShare = !!(navigator.canShare && file && navigator.canShare({ files: [file] }));
+    if (canFileShare){
+      var p = navigator.share({ files: [file], title: "机台实作明细台账", text: "机台实作明细台账" });
+      if (p && p.catch) p.catch(function(){ downloadExcelXlsx(); });
+      return;
+    }
+    downloadExcelXlsx();
+    toast("当前环境不支持直接转发，已下载，可在微信里转发文件");
+  } catch(e){
+    try { downloadExcelXlsx(); } catch(e2){}
+    toast("转发不可用：" + (e && e.message ? e.message : "当前浏览器受限"));
+  }
+}
+
+function closeTableReport(){
+  document.getElementById("tableModal").classList.remove("show");
+}
+
+/* ===== 回收箱 ===== */
+var TKEY = "ji_tai_zhang_trash_v1";
+var TRASH_KEEP_DAYS = 30;
+function loadTrash(){
+  try {
+    var a = JSON.parse(localStorage.getItem(K(TKEY)) || "[]");
+    return Object.prototype.toString.call(a) === "[object Array]" ? a : [];
+  } catch(e){ return []; }
+}
+function saveTrash(a){ try { localStorage.setItem(K(TKEY), JSON.stringify(a)); } catch(e){} cloudQueue(); }
+function purgeTrash(){
+  var t = loadTrash(), now = Date.now(), keep = [];
+  for (var i = 0; i < t.length; i++){
+    if (now - (Number(t[i].delAt) || 0) < TRASH_KEEP_DAYS * 86400000) keep.push(t[i]);
+  }
+  if (keep.length !== t.length) saveTrash(keep);
+  return keep;
+}
+function trashPut(recs){
+  if (!recs || !recs.length) return;
+  var t = loadTrash(), now = Date.now();
+  for (var i = 0; i < recs.length; i++) t.unshift({ r: recs[i], delAt: now });
+  if (t.length > 500) t = t.slice(0, 500);
+  saveTrash(t);
+}
+function updateTrashBar(){
+  var t = purgeTrash();
+  var n = document.getElementById("trashCount");
+  if (n) n.textContent = String(t.length);
+  var h = document.getElementById("histCount");
+  if (h) h.textContent = "共 " + load().length + " 条记录";
+}
+function openTrash(){
+  var box = document.getElementById("trashList");
+  if (!box) return;
+  var t = purgeTrash();
+  if (!t.length){
+    box.innerHTML = '<div class="tm-empty">回收箱是空的</div>';
+  } else {
+    box.innerHTML = t.map(function(x, i){
+      var r = x.r || {};
+      var d = new Date(Number(x.delAt) || 0);
+      var ts = (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+      return '<div class="tm-row"><div class="t1"><b>' + esc(r.date || "") + '</b> ' + esc((r.shift || "") + (r.daynight || "")) + ' · ' + esc(r.machine || "")
+        + '<div class="t2">实作 ' + numFmt(r.real) + '　结料 ' + numFmt(r.piece) + '　删除于 ' + ts + (r.remark ? '　备注：' + esc(r.remark) : '') + '</div></div>'
+        + '<button class="r" onclick="restoreTrash(' + i + ')">恢复</button>'
+        + '<button class="d" onclick="dropTrash(' + i + ')">彻底删除</button></div>';
+    }).join("");
+  }
+  updateTrashBar();
+  document.getElementById("trashModal").classList.add("show");
+}
+function closeTrash(){ document.getElementById("trashModal").classList.remove("show"); }
+function restoreTrash(i){
+  var t = loadTrash(), item = t[i];
+  if (!item) return;
+  var arr = load(), rec = item.r;
+  var dup = false;
+  for (var k = 0; k < arr.length; k++) if (String(arr[k].id) === String(rec.id)) dup = true;
+  if (dup) rec.id = String(Date.now()) + Math.floor(Math.random() * 1000);
+  arr.push(rec);
+  save(arr);
+  t.splice(i, 1);
+  saveTrash(t);
+  openTrash();
+  render();
+  renderGroups();
+  if (typeof renderReportPanel === "function") renderReportPanel();
+  toast("已恢复到台账");
+}
+function dropTrash(i){
+  if (!confirm("彻底删除后不可恢复，确定删除？")) return;
+  var t = loadTrash();
+  if (!t[i]) return;
+  t.splice(i, 1);
+  saveTrash(t);
+  openTrash();
+}
+function clearTrash(){
+  var t = loadTrash();
+  if (!t.length) return;
+  if (!confirm("清空回收箱？共 " + t.length + " 条，删除后不可恢复。")) return;
+  saveTrash([]);
+  openTrash();
+  toast("回收箱已清空");
+}
+
+var SNAP_KEY = "ji_tai_zhang_snapshots";
+
+function loadSnaps(){
+  try { return JSON.parse(localStorage.getItem(K(SNAP_KEY)) || "[]"); } catch(e){ return []; }
+}
+function saveSnaps(s){ localStorage.setItem(K(SNAP_KEY), JSON.stringify(s)); cloudQueue(); }
+
+function fmtTime(ts){
+  var d = new Date(ts);
+  function p(x){ return String(x).padStart(2,"0"); }
+  return d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+
+
+/* ===== 通用输入弹窗 ===== */
+var _askCb = null;
+function openAsk(title, fields, cb){
+  _askCb = cb;
+  document.getElementById("askTitle").textContent = title;
+  document.getElementById("askErr").textContent = "";
+  document.getElementById("askFields").innerHTML = fields.map(function(f, i){
+    return '<input id="askF' + i + '" type="' + (f.type || "text") + '" placeholder="' + (f.placeholder || "") + '" value="' + (f.value || "").replace(/"/g, "&quot;") + '" style="padding:11px;border:1px solid #d5dde8;border-radius:9px;font-size:14px;width:100%;box-sizing:border-box">';
+  }).join("");
+  document.getElementById("askModal").style.display = "block";
+  setTimeout(function(){ var e = document.getElementById("askF0"); if (e) e.focus(); }, 120);
+}
+function closeAsk(){ document.getElementById("askModal").style.display = "none"; _askCb = null; }
+function askOk(){
+  var cb = _askCb; if (!cb) { closeAsk(); return; }
+  var vals = [], i = 0, e;
+  while ((e = document.getElementById("askF" + i))) { vals.push(e.value); i++; }
+  var ret = cb(vals);
+  if (ret !== false) closeAsk();
+  else document.getElementById("askErr").textContent = "输入不正确，请重试";
+}
+function pwHash(t){
+  var h = 5381, s = "nwp|" + t;
+  for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return "p" + h.toString(36);
+}
+function pwEnc(t){
+  try {
+    var s = "", i;
+    for (i = 0; i < t.length; i++) s += String.fromCharCode(t.charCodeAt(i) ^ 7);
+    return btoa(unescape(encodeURIComponent(s)));
+  } catch(e){ return ""; }
+}
+function pwDec(v){
+  try {
+    var s = decodeURIComponent(escape(atob(v))), o = "", i;
+    for (i = 0; i < s.length; i++) o += String.fromCharCode(s.charCodeAt(i) ^ 7);
+    return o;
+  } catch(e){ return ""; }
+}
+function isAdmin(){
+  var a = curAcc();
+  return !!(a && a.admin);
+}
+function accById(id){
+  var l = accList();
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
+  return null;
+}
+function doSwitch(id){
+  localStorage.setItem(CUR_ACC, id);
+  refreshAccName();
+  renderAccList();
+  render();
+  toast("已切换到 " + ((curAcc() || {}).name || ""));
+  setAccStatus("正在从云端同步…");
+  cloudPull();
+  closeAcc();
+}
+function accSetPw(id){
+  var a = accById(id); if (!a) return;
+  var has = !!a.pw;
+  var fields = has
+    ? [ { type: "password", placeholder: "当前密码" },
+        { type: "password", placeholder: "新密码（留空=取消密码）" },
+        { type: "password", placeholder: "再输一次新密码" } ]
+    : [ { type: "password", placeholder: "新密码（留空=不设密码）" },
+        { type: "password", placeholder: "再输一次新密码" } ];
+  openAsk(has ? "修改密码" : "为「" + a.name + "」设置密码", fields, function(v){
+    var l = accList(), t = null;
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) t = l[i];
+    if (!t) { document.getElementById("askErr").textContent = "账户不存在"; return false; }
+    var oldPw = has ? (v[0] || "") : "";
+    var np = has ? (v[1] || "") : (v[0] || "");
+    var cf = has ? (v[2] || "") : (v[1] || "");
+    if (has && pwHash(oldPw) !== t.pw) { document.getElementById("askErr").textContent = "当前密码不对"; return false; }
+    if (np !== cf) { document.getElementById("askErr").textContent = "两次新密码不一致"; return false; }
+    if (!np) { delete t.pw; delete t.pwRaw; }
+    else { t.pw = pwHash(np); t.pwRaw = pwEnc(np); }
+    t.pwTs = Date.now();
+    accSaveList(l);
+    accPushNow();
+    renderAccList();
+    toast(np ? "密码已保存并同步" : "已取消密码并同步");
+  });
+}
+
+/* ===== 只读查看其它账户数据 ===== */
+function loadFor(id){
+  try {
+    var raw = localStorage.getItem(KEY + "__" + id);
+    var a = raw ? JSON.parse(raw) : [];
+    return Object.prototype.toString.call(a) === "[object Array]" ? a : [];
+  } catch(e){ return []; }
+}
+function accNameOf(id){
+  var l = accList();
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i].name;
+  return id;
+}
+function viewAcc(id){
+  var all = (id === "__ALL__");
+  var list = accList(), rows = [], total = 0;
+  var targets = [];
+  if (all) { for (var i = 0; i < list.length; i++) targets.push(list[i]); }
+  else { targets.push({ id: id, name: accNameOf(id) }); }
+  for (var t = 0; t < targets.length; t++){
+    var arr = loadFor(targets[t].id);
+    total += arr.length;
+    for (var k = 0; k < arr.length; k++){
+      var r = arr[k];
+      rows.push({ acc: targets[t].name, cur: targets[t].id === curAccId(), r: r });
+    }
+  }
+  rows.sort(function(a, b){ return String(a.r.date) < String(b.r.date) ? 1 : -1; });
+  document.getElementById("viewTitle").textContent = all ? "全部账户数据" : ("「" + accNameOf(id) + "」的数据");
+  document.getElementById("viewHint").textContent = "只读查看 · 共 " + total + " 条，不能在这里修改";
+  if (!rows.length){
+    document.getElementById("viewBody").innerHTML = '<div style="padding:24px;text-align:center;color:#8a99ab;font-size:13px">暂无记录</div>';
+  } else {
+    var h = '<table style="width:100%;border-collapse:collapse;font-size:12px">'
+      + '<thead><tr style="background:#f5f8fc;color:#5a6b80">'
+      + (all ? '<th style="padding:6px 4px;text-align:left">账户</th>' : '')
+      + '<th style="padding:6px 4px;text-align:left">日期</th><th style="padding:6px 4px">班别</th><th style="padding:6px 4px;text-align:left">机台</th><th style="padding:6px 4px">实作</th><th style="padding:6px 4px">结料</th>'
+      + '</tr></thead><tbody>';
+    for (var q = 0; q < rows.length; q++){
+      var x = rows[q], r = x.r;
+      h += '<tr style="border-bottom:1px solid #eef1f5">'
+        + (all ? '<td style="padding:6px 4px;color:' + (x.cur ? "#e8622c" : "#2a4a6b") + '">' + x.acc + '</td>' : '')
+        + '<td style="padding:6px 4px;white-space:nowrap">' + (r.date || "") + '</td>'
+        + '<td style="padding:6px 4px;text-align:center">' + (r.daynight || "") + (r.shift || "") + '</td>'
+        + '<td style="padding:6px 4px">' + (r.machine || "") + '</td>'
+        + '<td style="padding:6px 4px;text-align:center">' + (r.real || 0) + '</td>'
+        + '<td style="padding:6px 4px;text-align:center">' + (r.piece || 0) + '</td>'
+        + '</tr>';
+    }
+    h += '</tbody></table>';
+    document.getElementById("viewBody").innerHTML = h;
+  }
+  window.__viewTarget = all ? null : id;
+  var ft = document.getElementById("viewFoot");
+  if (ft) {
+    ft.style.display = (!all && id !== curAccId()) ? "flex" : "none";
+    var b = ft.querySelector("button"), a = accById(id);
+    if (b) b.textContent = (a && a.pw) ? "输入密码进入并编辑" : "进入该账户编辑";
+  }
+  document.getElementById("viewModal").style.display = "block";
+}
+function viewEnterEdit(){
+  var id = window.__viewTarget;
+  if (!id) return;
+  closeView();
+  closeAcc();
+  accSwitch(id);
+}
+function closeView(){ document.getElementById("viewModal").style.display = "none"; }
+
+/* ===== 管理员界面 ===== */
+function openAdm(){
+  if (!isAdmin()) { alert("当前账户不是管理员"); return; }
+  renderAdmList();
+  document.getElementById("admModal").style.display = "block";
+}
+function closeAdm(){ document.getElementById("admModal").style.display = "none"; }
+function renderAdmList(){
+  var box = document.getElementById("admList");
+  if (!box) return;
+  var l = accList(), h = "";
+  var pill = 'border:0;border-radius:7px;padding:6px 9px;font-size:12px;';
+  for (var i = 0; i < l.length; i++){
+    var a = l[i];
+    var shown = a.pwRaw ? pwDec(a.pwRaw) : "";
+    h += '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px">'
+      +  '<div style="display:flex;align-items:center;gap:6px">'
+      +    '<div style="flex:1;min-width:0;font-size:14px;font-weight:600;color:#12233d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (a.name || "未命名")
+      +      (a.admin ? ' <span style="font-size:10px;color:#8a5a00;background:#FFE9B8;border-radius:5px;padding:2px 5px">管理员</span>' : '') + '</div>'
+      +    '<div style="font-size:12px;color:#5a6b80">' + (a.pw ? (shown ? '密码：' + esc(shown) : '密码：旧密码不可见') : '无密码') + '</div>'
+      +  '</div>'
+      +  '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'
+      +    '<button onclick="admSetPw(\'' + a.id + '\')" style="' + pill + 'background:#eef3f9;color:#2a4a6b">修改密码</button>'
+      +    (a.pw ? '<button onclick="admClearPw(\'' + a.id + '\')" style="' + pill + 'background:#fdecec;color:#d9534f">清除密码</button>' : '')
+      +    '<button onclick="admToggle(\'' + a.id + '\')" style="' + pill + 'background:' + (a.admin ? "#fff3e0;color:#b5761a" : "#e8f5ec;color:#1f7a44") + '">' + (a.admin ? "取消管理员" : "设为管理员") + '</button>'
+      +  '</div>'
+      + '</div>';
+  }
+  box.innerHTML = h;
+}
+function admSetPw(id){
+  var a = accById(id); if (!a) return;
+  openAsk("修改「" + a.name + "」的密码", [
+    { type: "password", placeholder: "新密码（留空=清除密码）" },
+    { type: "password", placeholder: "再输一次新密码" }
+  ], function(v){
+    var l = accList(), t = null, i;
+    for (i = 0; i < l.length; i++) if (l[i].id === id) t = l[i];
+    if (!t) return false;
+    var np = v[0] || "", cf = v[1] || "";
+    if (np !== cf) { document.getElementById("askErr").textContent = "两次新密码不一致"; return false; }
+    if (!np) { delete t.pw; delete t.pwRaw; } else { t.pw = pwHash(np); t.pwRaw = pwEnc(np); }
+    t.pwTs = Date.now();
+    accSaveList(l); accPushNow(); renderAdmList(); renderAccList();
+    toast("已更新密码并同步");
+  });
+}
+function admClearPw(id){
+  var a = accById(id); if (!a) return;
+  if (!confirm("清除「" + a.name + "」的密码？清除后任何人都能直接进入该账户。")) return;
+  var l = accList(), t = null;
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) t = l[i];
+  if (!t) return;
+  delete t.pw; delete t.pwRaw; t.pwTs = Date.now();
+  accSaveList(l); accPushNow(); renderAdmList(); renderAccList();
+  toast("已清除密码并同步");
+}
+function admToggle(id){
+  var l = accList(), t = null;
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) t = l[i];
+  if (!t) return;
+  if (t.admin && accList().filter(function(x){ return x.admin; }).length <= 1){
+    alert("至少保留一个管理员"); return;
+  }
+  t.admin = !t.admin; t.admTs = Date.now();
+  accSaveList(l); accPushNow(); renderAdmList(); renderAccList();
+  toast(t.admin ? "已设为管理员" : "已取消管理员");
+}
+
+/* ===== 账户界面 ===== */
+function refreshAccName(){
+  try {
+    var a = curAcc();
+    var nm = (a && a.name) ? a.name : "默认";
+    var el = document.getElementById("accAvBtn");
+    if (el) { el.textContent = nm.trim().charAt(0).toUpperCase(); el.title = "账户：" + nm; }
+  } catch(e){}
+}
+function openAcc(){
+  try { if (window.Android && Android.cloudGet) Android.cloudGet("__accounts"); } catch(e){}
+  renderAccList();
+  document.getElementById("accModal").style.display = "block";
+}
+function closeAcc(){ document.getElementById("accModal").style.display = "none"; }
+function renderAccList(){
+  var box = document.getElementById("accListBox");
+  if (!box) return;
+  var l = accList(), cur = curAccId(), h = "";
+  for (var i = 0; i < l.length; i++){
+    var on = l[i].id === cur;
+    h += '<div onclick="' + (on ? '' : 'accSwitch(\'' + l[i].id + '\')') + '" style="cursor:pointer;border:1px solid ' + (on ? "#e8622c" : "#e2e8f0") + ';background:' + (on ? "#fff6f1" : "#fff") + ';border-radius:10px;padding:13px 14px">'
+      + '<div style="display:flex;align-items:center;gap:8px">'
+      +   '<div style="flex:1;min-width:0;font-size:15px;color:#12233d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (l[i].name || "未命名")
+      +     (l[i].admin ? ' <span style="font-size:10px;color:#8a5a00;background:#FFE9B8;border-radius:5px;padding:2px 5px;vertical-align:middle">管理员</span>' : '') + '</div>'
+      +   (l[i].pw ? '<span style="font-size:11px;color:#1f7a44;background:#e8f5ec;border-radius:6px;padding:3px 6px">有密码</span>' : '')
+      +   (on ? '<span style="font-size:11px;color:#e8622c">当前</span>' : '<span style="font-size:11px;color:#9aa8b8">切换 ›</span>')
+      + '</div>'
+      + (on ? '<div style="display:flex;gap:14px;margin-top:9px;font-size:12px">'
+          + '<span onclick="event.stopPropagation();accSetPw(\'' + l[i].id + '\')" style="color:#2a4a6b">' + (l[i].pw ? "修改密码" : "设置密码") + '</span>'
+          + '<span onclick="event.stopPropagation();accRename(\'' + l[i].id + '\')" style="color:#5a6b80">改名</span>'
+          + (l.length > 1 ? '<span onclick="event.stopPropagation();accDel(\'' + l[i].id + '\')" style="color:#d9534f">删除</span>' : '')
+          + (l[i].admin ? '<span onclick="event.stopPropagation();openAdm()" style="color:#b5761a;font-weight:600">管理员界面 ›</span>' : '')
+          + '</div>' : '')
+      + '</div>';
+  }
+  box.innerHTML = h;
+}
+function accSwitch(id){
+  if (id === curAccId()) { closeAcc(); return; }
+  var a = accById(id);
+  if (a && a.pw){
+    openAsk("切换到「" + a.name + "」", [{ type: "password", placeholder: "请输入密码" }], function(v){
+      if (pwHash(v[0] || "") !== a.pw) return false;
+      doSwitch(id);
+    });
+    return;
+  }
+  doSwitch(id);
+}
+function accNew(){
+  var el = document.getElementById("accNewName");
+  var name = (el.value || "").trim();
+  if (!name) { alert("请填写账户名称"); return; }
+  var l = accList();
+  for (var i = 0; i < l.length; i++) if (l[i].name === name) { alert("名称已存在"); return; }
+  var id = accIdOf(name);
+  for (var k = 0; k < l.length; k++) if (l[k].id === id) { alert("名称已存在"); return; }
+  l.push({ id: id, name: name });
+  accSaveList(l);
+  accPushNow();
+  el.value = "";
+  accSwitch(id);
+  toast("已新增账户并切换");
+}
+function accRename(id){
+  var l = accList(), t = null;
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) t = l[i];
+  if (!t) return;
+  openAsk("修改账户名称", [{ placeholder: "新的账户名称", value: t.name }], function(v){
+    var n = (v[0] || "").trim();
+    if (!n) { document.getElementById("askErr").textContent = "名称不能为空"; return false; }
+    doRename(id, n);
+  });
+  return;
+}
+function doRename(id, n){
+  var l = accList(), t = null;
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) t = l[i];
+  if (!t) return;
+  var oldId = t.id, newId = accIdOf(n);
+  var clash = false;
+  for (var j = 0; j < l.length; j++) if (l[j] !== t && l[j].id === newId) clash = true;
+  if (clash) { alert("已有同名账户"); return; }
+  if (oldId !== newId) markDeleted(oldId);
+  t.id = newId;
+  t.name = n;
+  t.ts = Date.now();
+  accSaveList(l);
+  accPushNow();
+  if (oldId !== newId) {
+    try {
+      var pairs = [[KEY, KEY], [TKEY_BASE, TKEY_BASE], [SNAP_BASE, SNAP_BASE], [ACC_TS, ACC_TS]];
+      for (var q = 0; q < pairs.length; q++) {
+        var v = localStorage.getItem(pairs[q][0] + "__" + oldId);
+        if (v !== null) { localStorage.setItem(pairs[q][1] + "__" + newId, v); localStorage.removeItem(pairs[q][0] + "__" + oldId); }
+      }
+    } catch(e){}
+    if (curAccId() === oldId) localStorage.setItem(CUR_ACC, newId);
+  }
+  refreshAccName();
+  renderAccList();
+}
+function accDel(id){
+  var l = accList();
+  if (l.length <= 1) { alert("至少保留一个账户"); return; }
+  if (!confirm("删除该账户？本机数据会一起清掉，云端文件保留。")) return;
+  var keep = [];
+  for (var i = 0; i < l.length; i++) if (l[i].id !== id) keep.push(l[i]);
+  markDeleted(id);
+  accSaveList(keep);
+  accPushNow();
+  try {
+    localStorage.removeItem(KEY + "__" + id);
+    localStorage.removeItem(TKEY_BASE + "__" + id);
+    localStorage.removeItem(SNAP_BASE + "__" + id);
+    localStorage.removeItem(ACC_TS + "__" + id);
+  } catch(e){}
+  if (curAccId() === id) localStorage.setItem(CUR_ACC, keep[0].id);
+  refreshAccName();
+  renderAccList();
+  render();
+  toast("已删除账户");
+}
+
+function toast(msg){
+  var t = document.getElementById("toast");
+  if(!t){ t=document.createElement("div"); t.id="toast"; document.body.appendChild(t); }
+  t.textContent = msg;
+  t.style.cssText = "position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:200;max-width:86%;padding:12px 16px;border-radius:10px;background:rgba(14,30,56,.94);color:#fff;font-size:14px;text-align:center;display:block;box-shadow:0 4px 16px rgba(0,0,0,.3)";
+  clearTimeout(t._timer);
+  t._timer = setTimeout(function(){ t.style.display = "none"; }, 2600);
+}
+
+function renderBackupSelect(){
+  var sel = document.getElementById("backupSelect");
+  var snaps = loadSnaps();
+  sel.innerHTML = "";
+  if (!snaps.length) {
+    sel.innerHTML = '<option value="">（暂无备份）</option>';
+  } else {
+    snaps.forEach(function(s, i){
+      var o = document.createElement("option");
+      o.value = i;
+      o.textContent = (s.name ? s.name + " ｜ " : "") + fmtTime(s.time) + " ｜ " + s.records.length + " 条";
+      sel.appendChild(o);
+    });
+  }
+  toggleRestoreBtn();
+  renderBackupList();
+}
+
+function renderBackupList(){
+  var box = document.getElementById("backupList");
+  var snaps = loadSnaps();
+  if (!snaps.length) { box.innerHTML = '<div class="bk-empty">暂无备份</div>'; return; }
+  var html = "";
+  snaps.forEach(function(s, i){
+    html += '<div class="bk-item">'
+      + '<div class="info"><b>' + esc(s.name || ("备份 " + fmtTime(s.time))) + '</b><small>' + fmtTime(s.time) + ' ｜ ' + s.records.length + ' 条</small></div>'
+      + '<button onclick="previewBackup(' + i + ')">预览</button>'
+      + '<button onclick="restoreByIndex(' + i + ')">整份恢复</button>'
+      + '<button class="del" onclick="deleteBackup(' + i + ')">删除</button>'
+      + '</div>';
+  });
+  box.innerHTML = html;
+  renderGroups();
+}
+
+/* ===== 备份预览 + 选条恢复 ===== */
+var snapPreviewIdx = -1;
+
+function previewBackup(idx){
+  var snaps = loadSnaps();
+  var s = snaps[idx];
+  if (!s) return;
+  snapPreviewIdx = idx;
+  document.getElementById("snapTitle").textContent = (s.name || "备份") + "（" + s.records.length + " 条）";
+  var box = document.getElementById("snapList");
+  var arr = s.records.slice().sort(function(a, b){
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    return (a.daynight || "") > (b.daynight || "") ? -1 : 1;
+  });
+  if (!arr.length) { box.innerHTML = '<div class="bk-empty">这份备份没有记录</div>'; }
+  else {
+    box.innerHTML = arr.map(function(r, i){
+      return '<label class="snap-row">'
+        + '<input type="checkbox" class="snap-ck" data-ri="' + i + '" checked onchange="updateSnapCount()">'
+        + '<span class="sr-main">' + esc(r.date) + '　' + esc(r.daynight || "") + '　机台 ' + esc(r.machine || "")
+        + '<span class="sr-sub">实作 ' + fmt(r.real) + '　结料批数 ' + fmt(r.piece) + (r.remark ? '　备注：' + esc(r.remark) : '') + '</span></span>'
+        + '</label>';
+    }).join("");
+  }
+  snapPreviewIdx = idx;
+  window.__snapArr = arr;
+  updateSnapCount();
+  document.getElementById("snapModal").classList.add("show");
+}
+function closeSnapPreview(){
+  document.getElementById("snapModal").classList.remove("show");
+}
+function snapCheckAll(on){
+  document.querySelectorAll("#snapList .snap-ck").forEach(function(c){ c.checked = on; });
+  updateSnapCount();
+}
+function updateSnapCount(){
+  var n = document.querySelectorAll("#snapList .snap-ck:checked").length;
+  var el = document.getElementById("snapCount");
+  if (el) el.textContent = "已选 " + n + " 条";
+}
+function restoreSnapSelected(mode){
+  var arr = window.__snapArr || [];
+  var picked = [];
+  document.querySelectorAll("#snapList .snap-ck:checked").forEach(function(c){
+    var r = arr[Number(c.dataset.ri)];
+    if (r) picked.push(r);
+  });
+  if (!picked.length) { alert("请先勾选要恢复的条目"); return; }
+  var cur = load();
+  var key = function(x){ return [x.date, x.shift, x.daynight, x.machine, x.real, x.piece, x.remark].join("|"); };
+  if (mode === "replace"){
+    if (cur.length && !confirm("将用选中的 " + picked.length + " 条覆盖当前全部记录，是否继续？")) return;
+    cur = picked.map(function(r){ return Object.assign({ id: Date.now() + Math.random() }, r); });
+    toast("已覆盖为选中的 " + picked.length + " 条");
+  } else {
+    var seen = {};
+    cur.forEach(function(x){ seen[key(x)] = true; });
+    var add = 0;
+    picked.forEach(function(r){
+      if (seen[key(r)]) return;
+      seen[key(r)] = true;
+      cur.push(Object.assign({ id: Date.now() + Math.random() }, r));
+      add++;
+    });
+    toast("已追加 " + add + " 条（" + (picked.length - add) + " 条重复已跳过）");
+  }
+  save(cur); render();
+  closeSnapPreview();
+}
+
+function deleteBackup(idx){
+  var snaps = loadSnaps();
+  if (!snaps[idx]) return;
+  if (!confirm("删除这份备份？删除后不可恢复")) return;
+  snaps.splice(idx, 1);
+  saveSnaps(snaps);
+  renderBackupSelect();
+  toast("已删除备份");
+}
+
+function restoreByIndex(idx){
+  var snaps = loadSnaps();
+  if (!snaps[idx]) return;
+  if (load().length && !confirm("恢复将覆盖当前全部记录，是否继续？")) return;
+  save(snaps[idx].records.map(function(r){ return Object.assign({}, r); }));
+  render();
+  toast("已恢复 " + snaps[idx].records.length + " 条记录");
+}
+
+function toggleRestoreBtn(){
+  var sel = document.getElementById("backupSelect");
+  document.getElementById("restoreBtn").disabled = !sel.value;
+}
+
+function exportDataFile(){
+  var arr = load();
+  if (!arr.length) { alert("没有数据可导出"); return; }
+  var blob = new Blob([JSON.stringify(arr, null, 2)], { type: "application/json" });
+  var url = URL.createObjectURL(blob);
+  var n = new Date();
+  function p(x){ return String(x).padStart(2, "0"); }
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = "台账数据_" + n.getFullYear() + p(n.getMonth()+1) + p(n.getDate()) + "_" + p(n.getHours()) + p(n.getMinutes()) + ".json";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 20000);
+  toast("已导出 " + arr.length + " 条记录");
+}
+
+function importDataFile(input){
+  var f = input.files && input.files[0];
+  if (!f) return;
+  var reader = new FileReader();
+  reader.onload = function(){
+    try {
+      var data = JSON.parse(reader.result);
+      if (!Array.isArray(data)) throw new Error("格式不对");
+      var arr = load();
+      var add = 0;
+      data.forEach(function(r){
+        if (!r || !r.date) return;
+        var id = r.id || (Date.now() + Math.floor(Math.random()*100000));
+        if (arr.some(function(x){ return x.id === id; })) return;
+        arr.push({ id: id, date: r.date, shift: r.shift || "A", daynight: r.daynight || "白班", machine: r.machine || "", real: r.real || 0, piece: r.piece || 0, remark: r.remark || "" });
+        add++;
+      });
+      save(arr); render(); renderBackupList && renderBackupList();
+      toast("导入完成，新增 " + add + " 条");
+    } catch(e){ alert("导入失败：" + e.message); }
+    input.value = "";
+  };
+  reader.readAsText(f);
+}
+
+function createBackup(){
+  var arr = load();
+  if (!arr.length) { alert("没有可备份的记录"); return; }
+  var nameEl = document.getElementById("backupName");
+  var name = (nameEl && nameEl.value || "").trim();
+  var snaps = loadSnaps();
+  snaps.unshift({ time: Date.now(), name: name || ("备份 " + fmtTime(Date.now())), records: arr.map(function(r){ return Object.assign({}, r); }) });
+  if (snaps.length > 30) snaps.length = 30; // 最多保留30份
+  saveSnaps(snaps);
+  if (nameEl) nameEl.value = "";
+  renderBackupSelect();
+  toast("已备份「" + (snaps[0].name) + "」，共 " + arr.length + " 条");
+}
+
+function restoreBackup(){
+  var sel = document.getElementById("backupSelect");
+  var idx = Number(sel.value);
+  var snaps = loadSnaps();
+  if (isNaN(idx) || !snaps[idx]) { alert("请先选择备份"); return; }
+  if (load().length && !confirm("恢复将覆盖当前全部记录，是否继续？")) return;
+  save(snaps[idx].records.map(function(r){ return Object.assign({}, r); }));
+  render();
+  toast("已恢复 " + snaps[idx].records.length + " 条记录");
+}
+
+function switchTab(name){
+  ['input','history','report'].forEach(function(p){
+    var el=document.getElementById('panel-'+p);
+    if(el) el.style.display = p===name ? 'block' : 'none';
+  });
+  document.querySelectorAll('.tab').forEach(function(b){
+    b.classList.toggle('on', b.dataset.tab===name);
+  });
+  if(name==='report') renderReportPanel();
+  if(name==='history') renderGroups();
+}
+var REP_MODE = (function(){ try { return localStorage.getItem("nwp_repmode") || "land"; } catch(e){ return "land"; } })();
+function setRepMode(m){
+  REP_MODE = (m === "port") ? "port" : "land";
+  try { localStorage.setItem("nwp_repmode", REP_MODE); } catch(e){}
+  paintRepMode();
+  renderReportPanel();
+}
+function paintRepMode(){
+  var a = document.getElementById("repModeLand"), b = document.getElementById("repModePort");
+  if (a) { a.style.background = REP_MODE === "land" ? "#13325C" : "#fff"; a.style.color = REP_MODE === "land" ? "#fff" : "#13325C"; }
+  if (b) { b.style.background = REP_MODE === "port" ? "#13325C" : "#fff"; b.style.color = REP_MODE === "port" ? "#fff" : "#13325C"; }
+}
+function renderReportPanel(){
+  var rep=buildReport();
+  var el=document.getElementById('tableReportWrap');
+  if(!el) return;
+  el.className = "report" + (REP_MODE === "port" ? " port" : "");
+  el.innerHTML = rep.arr.length ? buildReportHTML(rep) : '<div class="empty">暂无记录</div>';
+}
+function renderGroups(){
+  var wrap=document.getElementById('historyWrap');
+  if(!wrap) return;
+  var rep=buildReport();
+  if(!rep.arr.length){ wrap.innerHTML='<div class="empty">暂无记录</div>'; return; }
+  var maxReal=1;
+  rep.arr.forEach(function(r){ if(Number(r.real)>maxReal) maxReal=Number(r.real); });
+  var html='';
+  rep.groups.forEach(function(g){
+    var range=fmtMD(g[0])+'–'+fmtMD(g[g.length-1]);
+    ['白班','夜班'].forEach(function(sec){
+      var rows=[], sR=0, sP=0;
+      g.forEach(function(d){ var r=rep.dayMap[sec][d]; if(r){ rows.push(r); sR+=Number(r.real)||0; sP+=Number(r.piece)||0; } });
+      if(!rows.length) return;
+      var pct=Math.max(4, Math.round(sR/maxReal*100));
+      html+='<div class="grp-item">'
+        +'<div class="grp-top" onclick="this.parentNode.classList.toggle(\'open\')">'
+        +'<div class="grp-name">'+sec+'<span class="sec">'+range+'</span></div>'
+        +'</div>'
+        +'<div class="grp-bar"><i style="width:'+pct+'%"></i></div>'
+        +'<div class="grp-sum">实作 <b>'+numFmt(sR)+'</b>　结料批数 <b>'+numFmt(sP)+'</b></div>'
+        +'<div class="grp-detail">'
+        +rows.map(function(r){
+          return '<div class="mini-row"><span>'+fmtMD(r.date)+'</span><span>'+esc(r.machine)+'</span><span>'+numFmt(r.real)+'</span><span>'+numFmt(r.piece)+'</span><span class="mini-act"><button class="e" onclick="editRecord(\''+r.id+'\')">编辑</button><button class="d" onclick="del(\''+r.id+'\')">删除</button></span>'
+          +(r.remark?'<div class="note">备注：'+esc(r.remark)+'</div>':'')+'</div>';
+        }).join('')+'</div></div>';
+    });
+  });
+  wrap.innerHTML=html||'<div class="empty">暂无记录</div>';
+}
+
+/* ===== 版本更新检查 ===== */
+var CUR_VER = "5.7";
+var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
+var updSilent = true;
+
+function verArr(s){ return String(s || "0").split(".").map(function(x){ return parseInt(x, 10) || 0; }); }
+function verGt(a, b){
+  var A = verArr(a), B = verArr(b), n = Math.max(A.length, B.length);
+  for (var i = 0; i < n; i++){
+    var x = A[i] || 0, y = B[i] || 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+function checkUpdate(silent){
+  if (!silent) {
+    window.__hotVerbose = true;
+    var lb = document.getElementById("hotLog");
+    if (lb) { lb.textContent = ""; lb.style.display = "block"; }
+  }
+  updSilent = !!silent;
+  if (window.Android && Android.checkUpdate){
+    if (!silent) toast("正在检查页面更新…");
+    try { Android.checkUpdate(); } catch(e){ if (!silent) alert("检查更新失败：" + e.message); }
+    return;
+  }
+  if (!silent){
+    if (confirm("当前为网页版，无法自动安装。是否打开网盘查看最新版本？")) window.open(UPDATE_PAGE, "_blank");
+  }
+}
+window.__onUpdate = function(json){
+  var d;
+  try { d = JSON.parse(json); } catch(e){ d = { ok: false, msg: "返回数据异常" }; }
+  if (!d.ok){
+    if (!updSilent){
+      if (confirm("检查更新失败：" + (d.msg || "网络异常") + "\n\n是否直接打开网盘手动下载最新版？")) doUpdate();
+    }
+    return;
+  }
+  if (verGt(d.latest, CUR_VER)) {
+    dlVer = d.latest; showUpdate(d);
+    if (d.autoDl) toast("已发现 v" + d.latest + "，正在自动下载…");
+    else {
+      var t0 = document.getElementById("updVer"), n0 = document.getElementById("updName");
+      if (n0) n0.textContent = "该网盘分享不支持免登录自动下载，点「立即更新」手动下载后覆盖安装即可";
+    }
+  }
+  else if (!updSilent) alert("已是最新版本 " + CUR_VER);
+};
+var dlVer = "";
+function saveHotUrl(){
+  var el = document.getElementById("hotUrlIn");
+  var v = (el && el.value || "").trim();
+  if (window.Android && Android.setHotUrl){ Android.setHotUrl(v); toast(v ? "已保存地址，正在抓取…" : "已清空，改用默认"); }
+}
+function loadHotUrl(){
+  try{ if (window.Android && Android.getHotUrl){ var v = Android.getHotUrl(); if (v) document.getElementById("hotUrlIn").value = v; } }catch(e){}
+}
+window.__hotVerbose = false;
+window.__onHotLog = function(t){
+  try{
+    if(!window.__hotVerbose) return;
+    var b = document.getElementById("hotLog");
+    if(!b) return;
+    b.style.display = "block";
+    b.textContent += t + "\n";
+    b.scrollTop = b.scrollHeight;
+  }catch(e){}
+};
+window.__onHotFail = function(n){ try{ toast("更新服务器连不上（已试 " + (n||0) + " 次），稍后重启再试"); }catch(e){} };
+window.__onHotNone = function(v){ try{ toast("页面已是最新 v" + v); }catch(e){} };
+window.__onHot = function(v){
+  try {
+    var old = document.getElementById("hotDoneMask");
+    if (old) old.parentNode.removeChild(old);
+    var m = document.createElement("div");
+    m.id = "hotDoneMask";
+    m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px";
+    m.innerHTML = '<div style="background:#fff;border-radius:16px;width:100%;max-width:340px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.3)">'
+      + '<div style="padding:22px 20px 6px;text-align:center;font-size:17px;font-weight:700;color:#12233d">应用已更新</div>'
+      + '<div style="padding:8px 20px 20px;text-align:center;font-size:14px;color:#5a6b80;line-height:1.6">已更新到 v' + v + '<br>点击下方按钮加载新版本</div>'
+      + '<div style="border-top:1px solid #e8edf3"><button id="hotDoneBtn" style="width:100%;padding:15px 0;font-size:16px;font-weight:600;color:#e8622c;background:#fff;border:0">确定</button></div>'
+      + '</div>';
+    document.body.appendChild(m);
+    document.getElementById("hotDoneBtn").onclick = function(){
+      m.style.opacity = "0";
+      setTimeout(function(){ location.reload(); }, 120);
+    };
+  } catch(e){ location.reload(); }
+};
+window.__onDbg = function(t){
+  var d = document.getElementById("updDbg");
+  if (!d) return;
+  d.style.display = "block";
+  d.textContent = t;
+  d.scrollTop = d.scrollHeight;
+};
+window.__onDl = function(state, msg){
+  var t = document.getElementById("updVer"), n = document.getElementById("updName");
+  if (state === "start"){
+    if (t) t.textContent = "正在下载 v" + (dlVer || "") + "…";
+    if (n) n.textContent = "下载完成后会自动弹出安装界面";
+    var m = document.getElementById("updModal"); if (m) m.classList.add("show");
+  } else if (state === "progress"){
+    if (t) t.textContent = "正在下载 v" + (dlVer || "") + " " + msg;
+  } else if (state === "done"){
+    if (t) t.textContent = "下载完成，正在打开安装界面";
+    if (n) n.textContent = "点“安装”即可，数据不会丢失";
+    var m3 = document.getElementById("updModal"); if (m3) m3.classList.remove("show");
+  } else if (state === "installed"){
+    var m4 = document.getElementById("updModal"); if (m4) m4.classList.remove("show");
+    toast("已静默安装完成，重开应用即生效");
+  } else if (state === "install"){
+    var m = document.getElementById("updModal"); if (m) m.classList.remove("show");
+    toast("请在系统安装界面点“安装”");
+  } else if (state === "fail"){
+    if (t) t.textContent = "自动下载失败：" + msg;
+    if (n) n.textContent = "可以点「立即更新」打开网盘手动下载";
+    var m2 = document.getElementById("updModal"); if (m2) m2.classList.add("show");
+    toast("自动下载失败：" + msg);
+  }
+};
+function showUpdate(d){
+  var t = document.getElementById("updVer");
+  if (t) t.textContent = "发现新版本 " + d.latest + "（当前 " + CUR_VER + "）";
+  var n = document.getElementById("updName");
+  if (n) n.textContent = d.name ? ("最新文件：" + d.name) : "";
+  document.getElementById("updModal").classList.add("show");
+}
+function closeUpdate(){ document.getElementById("updModal").classList.remove("show"); }
+function doUpdate(){
+  closeUpdate();
+  if (window.Android && Android.openUrl){
+    try { Android.openUrl(UPDATE_PAGE); return; } catch(e){}
+  }
+  window.open(UPDATE_PAGE, "_blank");
+}
+
+(function init(){
+  var now = new Date();
+  var d = now.getFullYear() + "-" + String(now.getMonth()+1).padStart(2,"0") + "-" + String(now.getDate()).padStart(2,"0");
+  document.getElementById("date").value = d;
+  try { updateTrashBar(); } catch(e){}
+  render();
+  renderGroups();
+  renderBackupSelect();
+  try { ensureAdmin(); } catch(e){}
+  try { paintRepMode(); } catch(e){}
+  switchTab("input");
+  var ub = document.getElementById("updBtn");
+  if (ub) ub.textContent = "检查更新（当前 " + CUR_VER + "）";
+  try { refreshAccName(); } catch(e){}
+  setTimeout(function(){ try { cloudPull(); } catch(e){} }, 1600);
+  setTimeout(function(){ try { if (window.Android && Android.cloudGet) Android.cloudGet("__accounts"); } catch(e){} }, 1400);
+
+  /* 首次启动：先拉账户清单，再拉当前账户数据，完成后打标记 */
+  try {
+    if (!localStorage.getItem("nwp_first_sync")){
+      setTimeout(function(){
+        try { if (window.Android && Android.cloudGet){ Android.cloudGet("__accounts"); Android.cloudGet(curAccId()); } } catch(e){}
+        setTimeout(function(){
+          try { localStorage.setItem("nwp_first_sync", String(Date.now())); } catch(e){}
+          setAccStatus("已完成首次云端同步");
+          toast("首次启动：已从云端同步数据");
+        }, 2600);
+      }, 1600);
+    }
+  } catch(e){}
+  try { if (window.Android && Android.checkHot) setTimeout(function(){ Android.checkHot(); }, 1200); } catch(e){}
+
+})();
+</script>
+<script src="bridge.js"></script>
+
+<div id="askModal" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:300;padding:16px;overflow:auto">
+  <div style="background:#fff;border-radius:14px;max-width:460px;margin:40px auto;padding:16px">
+    <div id="askTitle" style="font-size:16px;font-weight:700;color:#12233d;margin-bottom:12px">请输入</div>
+    <div id="askFields" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div id="askErr" style="color:#d9534f;font-size:12px;margin-top:8px;min-height:14px"></div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button onclick="closeAsk()" style="flex:1;border:1px solid #d5dde8;background:#fff;color:#5a6b80;border-radius:9px;padding:11px;font-size:14px">取消</button>
+      <button onclick="askOk()" style="flex:1;border:0;background:#e8622c;color:#fff;border-radius:9px;padding:11px;font-size:14px;font-weight:600">确定</button>
+    </div>
+  </div>
+</div>
+<div id="viewModal" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:140;padding:12px;overflow:auto">
+  <div style="background:#fff;border-radius:14px;max-width:560px;margin:24px auto;padding:14px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <div id="viewTitle" style="font-size:15px;font-weight:700;color:#12233d">查看数据</div>
+      <button onclick="closeView()" style="border:0;background:#f1f4f8;color:#5a6b80;border-radius:8px;padding:6px 12px;font-size:13px">关闭</button>
+    </div>
+    <div id="viewHint" style="font-size:11px;color:#8a99ab;margin-bottom:8px">只读查看，不能修改</div>
+    <div id="viewBody" style="overflow:auto;-webkit-overflow-scrolling:touch"></div>
+    <div id="viewFoot" style="display:none;gap:8px;margin-top:10px">
+      <button onclick="viewEnterEdit()" style="flex:1;border:0;background:#e8622c;color:#fff;border-radius:9px;padding:11px;font-size:14px;font-weight:600">输入密码进入并编辑</button>
+    </div>
+  </div>
+</div>
+<div id="admModal" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:160;padding:12px;overflow:auto">
+  <div style="background:#fff;border-radius:14px;max-width:560px;margin:20px auto;padding:14px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+      <div style="font-size:16px;font-weight:700;color:#12233d">管理员 · 用户管理</div>
+      <button onclick="closeAdm()" style="border:0;background:#f1f4f8;color:#5a6b80;border-radius:8px;padding:6px 12px;font-size:13px">关闭</button>
+    </div>
+    <div style="font-size:11px;color:#8a99ab;margin-bottom:10px">可查看/修改/清除各账户密码，并可授予或取消管理员</div>
+    <div id="admList" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+</div>
+<div id="accModal" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:130;padding:16px;overflow:auto">
+  <div style="background:#fff;border-radius:14px;max-width:520px;margin:40px auto;padding:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div style="font-size:16px;font-weight:700;color:#12233d">账户</div>
+      <button onclick="closeAcc()" style="border:0;background:#f1f4f8;color:#5a6b80;border-radius:8px;padding:6px 12px;font-size:13px">关闭</button>
+    </div>
+    <div id="accStatus" style="font-size:11px;color:#8a99ab;margin:-4px 0 10px">未同步</div>
+    <div id="accListBox" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px"></div>
+    <div style="display:flex;gap:8px">
+      <input id="accNewName" placeholder="新账户名称，如 张三" style="flex:1;min-width:0;padding:10px;border:1px solid #d5dde8;border-radius:8px;font-size:14px">
+      <button onclick="accNew()" style="flex:none;border:0;background:#e8622c;color:#fff;border-radius:8px;padding:0 16px;font-size:14px;font-weight:600">新增</button>
+    </div>
+    <div style="margin-top:8px;font-size:11px;color:#8a99ab;line-height:1.6">每个账户的数据各自独立，改动后自动同步到云端仓库。换手机装上 App 选同一账户即可取回数据。</div>
+  </div>
+</div>
+
+</body>
+</html>
+
+
