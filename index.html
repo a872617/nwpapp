@@ -2143,7 +2143,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "4.8";
+var CUR_VER = "4.9";
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
@@ -2328,11 +2328,11 @@ function doUpdate(){
   <div style="background:#fff;border-radius:14px;max-width:520px;margin:40px auto;padding:16px">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
       <div style="font-size:16px;font-weight:700;color:#12233d">账户</div>
-      <button onclick="viewAcc(\'__ALL__\')" style="border:0;background:#eef3f9;color:#2a4a6b;border-radius:8px;padding:6px 10px;font-size:12px">查看全部账户</button>
       <button onclick="closeAcc()" style="border:0;background:#f1f4f8;color:#5a6b80;border-radius:8px;padding:6px 12px;font-size:13px">关闭</button>
     </div>
     <div id="accStatus" style="font-size:11px;color:#8a99ab;margin:-4px 0 10px">未同步</div>
-    <div id="accListBox" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px"></div>
+    <div id="accListBox" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px"></div>
+    <button onclick="viewAcc('__ALL__')" style="width:100%;border:1px solid #cfe0f2;background:#eef3f9;color:#2a4a6b;border-radius:9px;padding:11px;font-size:14px;font-weight:600;margin-bottom:12px">查看全部账户数据（只读汇总）</button>
     <div style="display:flex;gap:8px">
       <input id="accNewName" placeholder="新账户名称，如 张三" style="flex:1;min-width:0;padding:10px;border:1px solid #d5dde8;border-radius:8px;font-size:14px">
       <button onclick="accNew()" style="flex:none;border:0;background:#e8622c;color:#fff;border-radius:8px;padding:0 16px;font-size:14px;font-weight:600">新增</button>
