@@ -1178,6 +1178,8 @@ function generatePortraitImage(){
         ctx.save(); ctx.beginPath(); ctx.rect(MARGIN + 2, y, xs[3] - MARGIN - 8, SUB_H); ctx.clip();
         leftText(subSumShort(block), MARGIN + 8, y + SUB_H / 2 + 0.5, font("700", 10.5), navy);
         ctx.restore();
+        var mnP = blockMachines(block, map);
+        if (mnP) centerText(mnP + " 台", (xs[2] + xs[3]) / 2, y + SUB_H / 2 + 0.5, font("700", 10.5), navy);
         centerText(numFmt(sReal), (xs[3] + xs[4]) / 2, y + SUB_H / 2 + 0.5, font("700", 10.5), navy);
         centerText(numFmt(sPiece), (xs[4] + xs[5]) / 2, y + SUB_H / 2 + 0.5, font("700", 10.5), navy);
         y += SUB_H;
@@ -1363,6 +1365,8 @@ function generateImage(){
           ctx.clip();
           leftText(subSumShort(block), bx + 6, y + SUB_H / 2 + 0.5, font("700", 9), navy, xs[3] - bx - 12);
           ctx.restore();
+          var mnL = blockMachines(block, map);
+          if (mnL) centerText(mnL + " 台", (xs[2] + xs[3]) / 2, y + SUB_H / 2 + 0.5, font("700", 9), navy);
           centerText(numFmt(sReal), (xs[3] + xs[4]) / 2, y + SUB_H / 2 + 0.5, font("700", 9), navy);
           centerText(numFmt(sPiece), (xs[4] + xs[5]) / 2, y + SUB_H / 2 + 0.5, font("700", 9), navy);
           y += SUB_H;
@@ -1584,7 +1588,9 @@ function buildReportHTML(rep){
           '</tr>';
       }
       h += '<tr class="subtotal">' +
-        '<td class="subc" colspan="3">' + esc(subSumShort(block)) + '</td>' +
+        '<td class="subc">' + esc(subSumShort(block)) + '</td>' +
+        '<td class="c"></td>' +
+        '<td class="c">' + (blockMachines(block, map) ? blockMachines(block, map) + " 台" : "") + '</td>' +
         '<td class="c">' + numFmt(sReal) + '</td>' +
         '<td class="c">' + numFmt(sPiece) + '</td>' +
         '<td></td>' +
@@ -1639,7 +1645,8 @@ function buildReportHTMLPortrait(rep){
           + '<td class="l">' + esc(r ? String(r.remark || "") : "") + '</td>'
           + '</tr>';
       }
-      h += '<tr class="subtotal"><td class="subc" colspan="3">' + esc(subSumShort(block)) + '</td>'
+      h += '<tr class="subtotal"><td class="subc">' + esc(subSumShort(block)) + '</td><td class="c"></td>'
+        + '<td class="c">' + (blockMachines(block, map) ? blockMachines(block, map) + " 台" : "") + '</td>'
         + '<td class="c">' + numFmt(sReal) + '</td><td class="c">' + numFmt(sPiece) + '</td><td></td></tr>';
       h += '</table></div>';
     });
@@ -1685,9 +1692,18 @@ function remarkInfo(len, portrait, maxPt){
   }
   return { pt: 6.5, style: 19, ht: 19 };
 }
+function blockMachines(block, map){
+  var set = {}, n = 0;
+  for (var i = 0; i < block.length; i++){
+    var r = map ? map[block[i]] : null;
+    if (!r) continue;
+    var k = cleanMachine(r.machine);
+    if (k && !set[k]) { set[k] = 1; n++; }
+  }
+  return n;
+}
 function subSumShort(block) {
-  if (!block || !block[0] || !block[block.length - 1]) return "小计";
-  return "小计 " + shortRange(block[0], block[block.length - 1]);
+  return "小计";
 }
 function xe(v){ return String(v == null ? "" : v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
@@ -2077,8 +2093,8 @@ function buildXlsx(rep){
         if (pMax > 0){ for (var kk = pStart; kk < rows.length; kk++) rows[kk].ht = 30; }
 
         var rs2 = rows.length + 1;
-        merges.push("A" + rs2 + ":C" + rs2);
-        addRow([cell("A", subSumShort(block), "s", 12), cell("D", sR, "n", 15), cell("E", sP, "n", 15), cell("F", "", "s", 12)], 20);
+        var mn2 = blockMachines(block, rep.dayMap[item.name]);
+        addRow([cell("A", subSumShort(block), "s", 12), cell("B", "", "s", 12), cell("C", mn2 ? (mn2 + " 台") : "", "s", 12), cell("D", sR, "n", 15), cell("E", sP, "n", 15), cell("F", "", "s", 12)], 20);
         if (gi < pg.length - 1) addRow([], 10);
       });
       if (pgi < ppages.length - 1) breaks.push(rows.length);
@@ -2138,11 +2154,11 @@ function buildXlsx(rep){
       dayRows.forEach(function(dr){ addRow(dr.cells, dr.rh); });
 
       var rs = rows.length + 1;
-      merges.push("A" + rs + ":C" + rs, "H" + rs + ":J" + rs);
       var st = subSumShort(block);
+      var mD = blockMachines(block, rep.dayMap["白班"]), mN = blockMachines(block, rep.dayMap["夜班"]);
       addRow([
-        cell("A", st, "s", 12), cell("D", sums["白班"].r, "n", 15), cell("E", sums["白班"].p, "n", 15), cell("F", "", "s", 12),
-        cell("H", st, "s", 12), cell("K", sums["夜班"].r, "n", 15), cell("L", sums["夜班"].p, "n", 15), cell("M", "", "s", 12)
+        cell("A", st, "s", 12), cell("B", "", "s", 12), cell("C", mD ? (mD + " 台") : "", "s", 12), cell("D", sums["白班"].r, "n", 15), cell("E", sums["白班"].p, "n", 15), cell("F", "", "s", 12),
+        cell("H", st, "s", 12), cell("I", "", "s", 12), cell("J", mN ? (mN + " 台") : "", "s", 12), cell("K", sums["夜班"].r, "n", 15), cell("L", sums["夜班"].p, "n", 15), cell("M", "", "s", 12)
       ], 11);
 
       if (gi < pg.length - 1) addRow([], 0);
@@ -3077,7 +3093,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.29";
+var CUR_VER = "5.30";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
