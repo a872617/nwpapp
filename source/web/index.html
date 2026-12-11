@@ -99,6 +99,7 @@ textarea{min-height:58px;resize:vertical}
 .report td.subc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;padding-right:4px}
 .report .grp-title{background:var(--group);color:var(--main);font-weight:700;text-align:left;padding:7px 10px;border:1px solid var(--line)}
 .report .subtotal{background:var(--total);font-weight:700;color:var(--main)}
+.report .avgrow td{font-size:10px;color:#6b7c93;padding:2px 6px}
 .report .rep-group{margin-bottom:16px}
 .report.port{width:794px;padding:26px 30px}
 .report td.l{white-space:normal;word-break:break-all;line-height:1.25}
@@ -247,6 +248,8 @@ textarea{min-height:58px;resize:vertical}
           <label>机台<input id="machine" type="text"></label>
           <label>实作（颗）<input id="real" type="number" inputmode="decimal"></label>
           <label>结料批数<input id="piece" type="number" inputmode="decimal"></label>
+          <label>工程师借用 ENG（%）<input id="eng" type="number" inputmode="decimal" placeholder="0"></label>
+          <label>待机时间 Standby（%）<input id="standby" type="number" inputmode="decimal" placeholder="0"></label>
         </div>
         <label class="wide">备注<textarea id="remark" rows="2" oninput="updRemarkCount()" placeholder="选填，例如：换料 / 停机 30 分钟"></textarea><span class="rc-row"><span class="rc-hint">超出 35 字会自动缩小字号</span><span id="remarkCount" class="rc-tip">0 / 35 字</span></span></label>
         <div class="fc-foot">
@@ -856,6 +859,8 @@ function addRecord(){
   var m = (document.getElementById("machine").value || "").trim();
   var real = Number(document.getElementById("real").value) || 0;
   var piece = Number(document.getElementById("piece").value) || 0;
+  var eng = Number(document.getElementById("eng").value) || 0;
+  var standby = Number(document.getElementById("standby").value) || 0;
   var remark = (document.getElementById("remark").value || "").trim();
   if (!date) { alert("请选择日期"); return; }
   if (!m) { alert("请填写机台"); return; }
@@ -868,10 +873,10 @@ function addRecord(){
   if (editingId !== null) {
     var idx = arr.findIndex(function(x){ return String(x.id) === String(editingId); });
     if (idx >= 0) {
-      Object.assign(arr[idx], { date: date, shift: shift, daynight: daynight, machine: m, real: real, piece: piece, remark: remark, updatedAt: Date.now() });
+      Object.assign(arr[idx], { date: date, shift: shift, daynight: daynight, machine: m, real: real, piece: piece, eng: eng, standby: standby, remark: remark, updatedAt: Date.now() });
     }
   } else {
-    arr.push({ id: Date.now() + Math.random(), date: date, shift: shift, daynight: daynight, machine: m, real: real, piece: piece, remark: remark, updatedAt: Date.now() });
+    arr.push({ id: Date.now() + Math.random(), date: date, shift: shift, daynight: daynight, machine: m, real: real, piece: piece, eng: eng, standby: standby, remark: remark, updatedAt: Date.now() });
   }
   save(arr);
   resetForm();
@@ -888,6 +893,8 @@ function editRecord(id){
   document.getElementById("machine").value = r.machine || "";
   document.getElementById("real").value = r.real;
   document.getElementById("piece").value = r.piece;
+  document.getElementById("eng").value = (r.eng === undefined || r.eng === "" || r.eng === null) ? "" : r.eng;
+  document.getElementById("standby").value = (r.standby === undefined || r.standby === "" || r.standby === null) ? "" : r.standby;
   document.getElementById("remark").value = r.remark || "";
   updRemarkCount();
   document.getElementById("addBtn").textContent = "保存修改";
@@ -906,6 +913,8 @@ function resetForm(){
   document.getElementById("machine").value = "";
   document.getElementById("real").value = "";
   document.getElementById("piece").value = "";
+  document.getElementById("eng").value = "";
+  document.getElementById("standby").value = "";
   document.getElementById("remark").value = "";
   updRemarkCount();
   document.getElementById("addBtn").textContent = "添加记录";
@@ -1094,7 +1103,7 @@ function generatePortraitImage(){
     /* A4 竖版：210×297mm → 逻辑 620×877，dpr2 输出 1240×1754 */
     var W = 620, H = 877, dpr = 2, MARGIN = 26;
     var TW = W - MARGIN * 2;
-    var TITLE_H = 86, GRP_H = 18, HEAD_H = 22, ROW_H = 29, SUB_H = 22, GROUP_GAP = 12, SLOTS = 4;
+    var TITLE_H = 86, GRP_H = 18, HEAD_H = 22, ROW_H = 28, SUB_H = 22, GROUP_GAP = 10, SLOTS = 4;
     var ink = "#000000", gray = "#7C8DA6", mauve = "#46556E", navy = "#13325C";
     var headBg = "#13325C", headTxt = "#FFFFFF", totalBg = "#DDE7F4", groupBg = "#EDF2FA";
     var grid = "#D3DEEB", rule = "#8FA3BF";
@@ -1165,7 +1174,7 @@ function generatePortraitImage(){
           if (r) { sReal += Number(r.real) || 0; sPiece += Number(r.piece) || 0; }
           centerText(date ? fmtMD(date) : "", (xs[0] + xs[1]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
           centerText(r ? (r.shift || "A") : "", (xs[1] + xs[2]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
-          centerText(r ? cleanMachine(r.machine) : "", (xs[2] + xs[3]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
+          centerText(r ? effMachine(r) : "", (xs[2] + xs[3]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
           centerText(r ? numFmt(r.real) : "", (xs[3] + xs[4]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
           centerText(r ? numFmt(r.piece) : "", (xs[4] + xs[5]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
           drawRemark(ctx, r ? String(r.remark || "") : "", xs[5] + 5, y + ROW_H / 2 + 0.5, (MARGIN + TW - 4) - (xs[5] + 5), [8.5, 8, 7.5, 7, 6.5], 2, mauve, 1.25);
@@ -1183,6 +1192,16 @@ function generatePortraitImage(){
         centerText(numFmt(sReal), (xs[3] + xs[4]) / 2, y + SUB_H / 2 + 0.5, font("700", 10.5), navy);
         centerText(numFmt(sPiece), (xs[4] + xs[5]) / 2, y + SUB_H / 2 + 0.5, font("700", 10.5), navy);
         y += SUB_H;
+
+        /* 平均行 */
+        var AVG_H = 14;
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(MARGIN, y, TW, AVG_H);
+        leftText("平均", MARGIN + 8, y + AVG_H / 2 + 0.5, font("700", 8), mauve);
+        var aP = blockStats(block, map);
+        if (aP.mAvg !== "") centerText(numFmt(aP.mAvg), (xs[2] + xs[3]) / 2, y + AVG_H / 2 + 0.5, font("400", 8.5), ink);
+        if (aP.rAvg !== "") centerText(numFmt(aP.rAvg), (xs[3] + xs[4]) / 2, y + AVG_H / 2 + 0.5, font("400", 8.5), ink);
+        if (aP.pAvg !== "") centerText(numFmt(aP.pAvg), (xs[4] + xs[5]) / 2, y + AVG_H / 2 + 0.5, font("400", 8.5), ink);
+        y += AVG_H;
 
         /* 框线与竖线 */
         var top = y - (GRP_H + HEAD_H + ROW_H * SLOTS + SUB_H);
@@ -1233,8 +1252,8 @@ function generateImage(){
     var W = 877, H = 620, dpr = 2;
     var MARGIN = 24, GAP = 16;
     var COL_W = (W - MARGIN * 2 - GAP) / 2;
-    var TITLE_H = 72, SECTION_H = 14, GRP_H = 14, HEAD_H = 17, ROW_H = 18, SUB_H = 16;
-    var GROUP_GAP = 9, SLOTS = 4;
+    var TITLE_H = 72, SECTION_H = 14, GRP_H = 14, HEAD_H = 17, ROW_H = 17, SUB_H = 16;
+    var GROUP_GAP = 6, SLOTS = 4;
 
     var ink = "#000000", gray = "#7C8DA6", mauve = "#46556E", navy = "#13325C";
     var headBg = "#13325C", headTxt = "#FFFFFF";
@@ -1338,7 +1357,7 @@ function generateImage(){
             var date = block[di] || null;
             var r = date ? map[date] : null;
             if (r) { sReal += Number(r.real) || 0; sPiece += Number(r.piece) || 0; }
-            var machine = r ? cleanMachine(r.machine) : "";
+            var machine = r ? effMachine(r) : "";
             var real = r ? numFmt(r.real) : "";
             var piece = r ? numFmt(r.piece) : "";
             var remark = r ? String(r.remark || "") : "";
@@ -1370,6 +1389,15 @@ function generateImage(){
           centerText(numFmt(sReal), (xs[3] + xs[4]) / 2, y + SUB_H / 2 + 0.5, font("700", 9), navy);
           centerText(numFmt(sPiece), (xs[4] + xs[5]) / 2, y + SUB_H / 2 + 0.5, font("700", 9), navy);
           y += SUB_H;
+
+          /* 平均行 */
+          var AVH = 12;
+          leftText("平均", bx + 6, y + AVH / 2 + 0.5, font("700", 7.5), mauve);
+          var aL = blockStats(block, map);
+          if (aL.mAvg !== "") centerText(numFmt(aL.mAvg), (xs[2] + xs[3]) / 2, y + AVH / 2 + 0.5, font("400", 8), ink);
+          if (aL.rAvg !== "") centerText(numFmt(aL.rAvg), (xs[3] + xs[4]) / 2, y + AVH / 2 + 0.5, font("400", 8), ink);
+          if (aL.pAvg !== "") centerText(numFmt(aL.pAvg), (xs[4] + xs[5]) / 2, y + AVH / 2 + 0.5, font("400", 8), ink);
+          y += AVH;
 
           /* 组标题条：整条一个框，内部不画竖线（与样板一致） */
 box(bx, top, COL_W, GRP_H, grid);
@@ -1574,7 +1602,7 @@ function buildReportHTML(rep){
         var date = block[di] || null;
         var r = date ? map[date] : null;
         if (r) { sReal += Number(r.real) || 0; sPiece += Number(r.piece) || 0; }
-        var machine = r ? cleanMachine(r.machine) : "";
+        var machine = r ? effMachine(r) : "";
         var real = r ? numFmt(r.real) : "";
         var piece = r ? numFmt(r.piece) : "";
         var remark = r ? String(r.remark || "") : "";
@@ -1595,6 +1623,11 @@ function buildReportHTML(rep){
         '<td class="c">' + numFmt(sPiece) + '</td>' +
         '<td></td>' +
         '</tr>';
+      var aLX = blockStats(block, map);
+      h += '<tr class="avgrow"><td>平均</td><td></td>'
+        + '<td class="c">' + (aLX.mAvg === "" ? "" : numFmt(aLX.mAvg)) + '</td>'
+        + '<td class="c">' + (aLX.rAvg === "" ? "" : numFmt(aLX.rAvg)) + '</td>'
+        + '<td class="c">' + (aLX.pAvg === "" ? "" : numFmt(aLX.pAvg)) + '</td><td></td></tr>';
       h += '</table></div>';
     });
 
@@ -1639,7 +1672,7 @@ function buildReportHTMLPortrait(rep){
         h += '<tr>'
           + '<td style="white-space:nowrap">' + (date ? fmtMD(date) : "") + '</td>'
           + '<td>' + esc(r ? (r.shift || "A") : "") + '</td>'
-          + '<td>' + esc(r ? cleanMachine(r.machine) : "") + '</td>'
+          + '<td>' + esc(r ? effMachine(r) : "") + '</td>'
           + '<td class="c">' + (r ? numFmt(r.real) : "") + '</td>'
           + '<td class="c">' + (r ? numFmt(r.piece) : "") + '</td>'
           + '<td class="l">' + esc(r ? String(r.remark || "") : "") + '</td>'
@@ -1648,6 +1681,11 @@ function buildReportHTMLPortrait(rep){
       h += '<tr class="subtotal"><td class="subc">' + esc(subSumShort(block)) + '</td><td class="c"></td>'
         + '<td class="c">' + (blockMachineSum(block, map) === "" ? "" : numFmt(blockMachineSum(block, map))) + '</td>'
         + '<td class="c">' + numFmt(sReal) + '</td><td class="c">' + numFmt(sPiece) + '</td><td></td></tr>';
+      var aH = blockStats(block, map);
+      h += '<tr class="avgrow"><td>平均</td><td></td>'
+        + '<td class="c">' + (aH.mAvg === "" ? "" : numFmt(aH.mAvg)) + '</td>'
+        + '<td class="c">' + (aH.rAvg === "" ? "" : numFmt(aH.rAvg)) + '</td>'
+        + '<td class="c">' + (aH.pAvg === "" ? "" : numFmt(aH.pAvg)) + '</td><td></td></tr>';
       h += '</table></div>';
     });
     h += '</div>';
@@ -1692,15 +1730,36 @@ function remarkInfo(len, portrait, maxPt){
   }
   return { pt: 6.5, style: 19, ht: 19 };
 }
-function blockMachineSum(block, map){
-  var sum = 0, any = false;
+/* 有效机台 = (100 − ENG − Standby) ÷ 100 × 实际机台 */
+function effMachine(r){
+  if (!r) return "";
+  var raw = String(cleanMachine(r.machine) || "").replace(/[^0-9.]/g, "");
+  if (raw === "" || isNaN(Number(raw))) return String(cleanMachine(r.machine) || "");
+  var m = Number(raw), e = Number(r.eng) || 0, sb = Number(r.standby) || 0;
+  var v = (100 - e - sb) / 100 * m;
+  return String(Math.round(v * 100) / 100);
+}
+function blockStats(block, map){
+  var n = 0, mS = 0, mN = 0, rS = 0, pS = 0;
   for (var i = 0; i < block.length; i++){
     var r = map ? map[block[i]] : null;
     if (!r) continue;
-    var t = String(cleanMachine(r.machine) || "").replace(/[^0-9.]/g, "");
-    if (t !== "" && !isNaN(Number(t))) { sum += Number(t); any = true; }
+    n++;
+    rS += Number(r.real) || 0;
+    pS += Number(r.piece) || 0;
+    var e = effMachine(r);
+    if (e !== "" && !isNaN(Number(e))) { mS += Number(e); mN++; }
   }
-  return any ? sum : "";
+  return {
+    n: n,
+    mSum: mN ? mS : "",
+    mAvg: mN ? mS / mN : "",
+    rSum: rS, rAvg: n ? rS / n : "",
+    pSum: pS, pAvg: n ? pS / n : ""
+  };
+}
+function blockMachineSum(block, map){
+  return blockStats(block, map).mSum;
 }
 function blockMachines(block, map){
   var set = {}, n = 0;
@@ -1784,7 +1843,7 @@ function downloadPortraitTable(rep){
         if (r){ sR += Number(r.real) || 0; sP += Number(r.piece) || 0; }
         var row = '<Cell ss:StyleID="c"><Data ss:Type="String">' + (date ? fmtMD(date) : "") + '</Data></Cell>'
           + '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(r ? (r.shift || "A") : "") + '</Data></Cell>'
-          + '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(r ? cleanMachine(r.machine) : "") + '</Data></Cell>'
+          + '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(r ? effMachine(r) : "") + '</Data></Cell>'
           + (r ? '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(numFmt(r.real)) + '</Data></Cell>' : '<Cell ss:StyleID="c"/>')
           + (r ? '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(numFmt(r.piece)) + '</Data></Cell>' : '<Cell ss:StyleID="c"/>')
           + '<Cell ss:StyleID="l"><Data ss:Type="String">' + xe(r ? (r.remark || "") : "") + '</Data></Cell>';
@@ -1888,7 +1947,7 @@ function downloadTableReport(){
         var row = '';
         row += '<Cell ss:StyleID="c"><Data ss:Type="String">' + (date ? fmtMD(date) : "") + '</Data></Cell>';
         row += '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(r ? (r.shift || "A") : "") + '</Data></Cell>';
-        row += '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(r ? cleanMachine(r.machine) : "") + '</Data></Cell>';
+        row += '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(r ? effMachine(r) : "") + '</Data></Cell>';
         row += r ? '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(numFmt(r.real)) + '</Data></Cell>' : '<Cell ss:StyleID="c"/>';
         row += r ? '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(numFmt(r.piece)) + '</Data></Cell>' : '<Cell ss:StyleID="c"/>';
         row += '<Cell ss:StyleID="l"><Data ss:Type="String">' + xe(r ? (r.remark || "") : "") + '</Data></Cell>';
@@ -2093,19 +2152,21 @@ function buildXlsx(rep){
           addRow([
             cell("A", date ? fmtMD(date) : "", "s", 9),
             cell("B", r ? (r.shift || "A") : "", "s", 9),
-            cell("C", r ? cleanMachine(r.machine) : "", "s", 9),
+            cell("C", r ? effMachine(r) : "", "s", 9),
             cell("D", r ? (Number(r.real) || 0) : "", r ? "n" : "s", r ? 14 : 9),
             cell("E", r ? (Number(r.piece) || 0) : "", r ? "n" : "s", r ? 14 : 9),
             cell("F", r ? (r.remark || "") : "", "s", remarkStyle((r ? (r.remark || "") : "").length, true))
-          ], 30);
+          ], 28);
           if (r && (r.remark || "").length > pMax) pMax = (r.remark || "").length;
         }
-        if (pMax > 0){ for (var kk = pStart; kk < rows.length; kk++) rows[kk].ht = 30; }
+        if (pMax > 0){ for (var kk = pStart; kk < rows.length; kk++) rows[kk].ht = 28; }
 
         var rs2 = rows.length + 1;
         var mn2 = blockMachineSum(block, rep.dayMap[item.name]);
         addRow([cell("A", subSumShort(block), "s", 12), cell("B", "", "s", 12), cell("C", (mn2 === "" ? "" : mn2), "n", 15), cell("D", sR, "n", 15), cell("E", sP, "n", 15), cell("F", "", "s", 12)], 20);
-        if (gi < pg.length - 1) addRow([], 10);
+        var sA = blockStats(block, rep.dayMap[item.name]);
+        addRow([cell("A", "平均", "s", 21), cell("B", "", "s", 21), cell("C", (sA.mAvg === "" ? "" : sA.mAvg), "n", 22), cell("D", (sA.rAvg === "" ? "" : sA.rAvg), "n", 22), cell("E", (sA.pAvg === "" ? "" : sA.pAvg), "n", 22), cell("F", "", "s", 21)], 11);
+        if (gi < pg.length - 1) addRow([], 4);
       });
       if (pgi < ppages.length - 1) breaks.push(rows.length);
     });
@@ -2151,7 +2212,7 @@ function buildXlsx(rep){
           if (r) { sums[sec].r += Number(r.real) || 0; sums[sec].p += Number(r.piece) || 0; }
           dc.push(cell(cols[0], date ? fmtMD(date) : "", "s", 9));
           dc.push(cell(cols[1], r ? (r.shift || "A") : "", "s", 9));
-          dc.push(cell(cols[2], r ? cleanMachine(r.machine) : "", "s", 9));
+          dc.push(cell(cols[2], r ? effMachine(r) : "", "s", 9));
           dc.push(cell(cols[3], r ? (Number(r.real) || 0) : "", r ? "n" : "s", r ? 14 : 9));
           dc.push(cell(cols[4], r ? (Number(r.piece) || 0) : "", r ? "n" : "s", r ? 14 : 9));
           dc.push(cell(cols[5], r ? (r.remark || "") : "", "s", remarkStyle((r ? (r.remark || "") : "").length, false, ROW_PT)));
@@ -2170,6 +2231,11 @@ function buildXlsx(rep){
         cell("A", st, "s", 12), cell("B", "", "s", 12), cell("C", (mD === "" ? "" : mD), "n", 15), cell("D", sums["白班"].r, "n", 15), cell("E", sums["白班"].p, "n", 15), cell("F", "", "s", 12),
         cell("H", st, "s", 12), cell("I", "", "s", 12), cell("J", (mN === "" ? "" : mN), "n", 15), cell("K", sums["夜班"].r, "n", 15), cell("L", sums["夜班"].p, "n", 15), cell("M", "", "s", 12)
       ], 11);
+      var sAD = blockStats(block, rep.dayMap["白班"]), sAN = blockStats(block, rep.dayMap["夜班"]);
+      addRow([
+        cell("A", "平均", "s", 21), cell("B", "", "s", 21), cell("C", (sAD.mAvg === "" ? "" : sAD.mAvg), "n", 22), cell("D", (sAD.rAvg === "" ? "" : sAD.rAvg), "n", 22), cell("E", (sAD.pAvg === "" ? "" : sAD.pAvg), "n", 22), cell("F", "", "s", 21),
+        cell("H", "平均", "s", 21), cell("I", "", "s", 21), cell("J", (sAN.mAvg === "" ? "" : sAN.mAvg), "n", 22), cell("K", (sAN.rAvg === "" ? "" : sAN.rAvg), "n", 22), cell("L", (sAN.pAvg === "" ? "" : sAN.pAvg), "n", 22), cell("M", "", "s", 21)
+      ], 12);
 
       if (gi < pg.length - 1) addRow([], 0);
     });
@@ -2215,8 +2281,8 @@ function buildXlsx(rep){
 
   var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>' +
-    '<fonts count="13">' +
+    '<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="#,##0.##"/></numFmts>' +
+    '<fonts count="14">' +
     '<font><sz val="10"/><name val="微软雅黑"/></font>' +
     '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="微软雅黑"/></font>' +
     '<font><sz val="9"/><color rgb="FF46556E"/><name val="微软雅黑"/></font>' +
@@ -2230,6 +2296,7 @@ function buildXlsx(rep){
     '<font><sz val="6.5"/><color rgb="FF233A5E"/><name val="微软雅黑"/></font>' +
     '<font><sz val="9"/><color rgb="FF1B2A44"/><name val="微软雅黑"/></font>' +
     '<font><sz val="10"/><color rgb="FF1B2A44"/><name val="微软雅黑"/></font>' +
+    '<font><b/><sz val="8"/><color rgb="FF13325C"/><name val="微软雅黑"/></font>' +
     '</fonts>' +
     '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
     '<fill><patternFill patternType="solid"><fgColor rgb="FF13325C"/><bgColor indexed="64"/></patternFill></fill>' +
@@ -2241,7 +2308,7 @@ function buildXlsx(rep){
     '<top style="thin"><color rgb="FFD3DEEB"/></top><bottom style="thin"><color rgb="FFD3DEEB"/></bottom>' +
     '</border><border><bottom style="medium"><color rgb="FF8FA3BF"/></bottom></border></borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="21">' +
+    '<cellXfs count="23">' +
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
     '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
     '<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
@@ -2263,6 +2330,8 @@ function buildXlsx(rep){
     '<xf numFmtId="0" fontId="9" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
     '<xf numFmtId="0" fontId="10" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
     '<xf numFmtId="0" fontId="12" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="13" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
+    '<xf numFmtId="165" fontId="8" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
     '</cellXfs>' +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
     '</styleSheet>';
@@ -3005,7 +3074,7 @@ function importDataFile(input){
         if (!r || !r.date) return;
         var id = r.id || (Date.now() + Math.floor(Math.random()*100000));
         if (arr.some(function(x){ return x.id === id; })) return;
-        arr.push({ id: id, date: r.date, shift: r.shift || "A", daynight: r.daynight || "白班", machine: r.machine || "", real: r.real || 0, piece: r.piece || 0, remark: r.remark || "" });
+        arr.push({ id: id, date: r.date, shift: r.shift || "A", daynight: r.daynight || "白班", machine: r.machine || "", real: r.real || 0, piece: r.piece || 0, eng: r.eng, standby: r.standby, remark: r.remark || "" });
         add++;
       });
       save(arr); render(); renderBackupList && renderBackupList();
@@ -3103,7 +3172,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.31";
+var CUR_VER = "5.32";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
