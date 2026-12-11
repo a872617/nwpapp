@@ -85,9 +85,9 @@ textarea{min-height:58px;resize:vertical}
 .pp-grid button{padding:10px 0;border-radius:10px;border:1px solid #D3DEEB;background:#fff;color:#13325C;font-size:13px}
 .pp-grid button.all{grid-column:1 / -1;background:#13325C;color:#fff;border-color:#13325C}
 .pp-cancel{margin-top:10px;width:100%;padding:10px;border-radius:10px;border:none;background:#F2F6FB;color:#5a6b80;font-size:13px}
-.mini-head{display:grid;grid-template-columns:56px 46px 1fr 1fr 86px;gap:6px;font-size:11px;color:#8a99ab;padding:2px 0 6px;border-bottom:1px solid #E3EBF5}
+.mini-head{display:grid;grid-template-columns:52px 62px 1fr 1fr 82px;gap:6px;font-size:11px;color:#8a99ab;padding:2px 0 6px;border-bottom:1px solid #E3EBF5}
 .mini-head span:last-child{text-align:right}
-.mini-row{display:grid;grid-template-columns:56px 46px 1fr 1fr 86px;gap:6px;font-size:12.5px;padding:6px 0;border-bottom:1px solid #F0F4F9}
+.mini-row{display:grid;grid-template-columns:52px 62px 1fr 1fr 82px;gap:6px;font-size:12.5px;padding:6px 0;border-bottom:1px solid #F0F4F9}
 .mini-row:last-child{border-bottom:none}
 .mini-row .note{grid-column:span 5;color:var(--sec);font-size:12px}
 .mini-act{display:flex;gap:4px;justify-content:flex-end;flex-wrap:nowrap;white-space:nowrap}
@@ -276,7 +276,7 @@ textarea{min-height:58px;resize:vertical}
           <label>日期<input id="date" type="date"></label>
           <label>班别<select id="daynight"><option value="白班">白班</option><option value="夜班">夜班</option></select></label>
           <label>班次<select id="shift"><option value="A">A班</option><option value="B">B班</option><option value="C">C班</option><option value="D">D班</option></select></label>
-          <label>机台<span class="mk-wrap"><input id="machine" type="text" placeholder="数值或选择"><button type="button" class="mk-btn" onclick="openMachinePick()">▾</button></span></label>
+          <label>机台<span class="mk-wrap"><input id="machine" type="text" placeholder="数值或选择" oninput="window.__mkSel=''"><button type="button" class="mk-btn" onclick="openMachinePick()">▾</button></span></label>
           <label>实作（颗）<input id="real" type="number" inputmode="decimal"></label>
           <label>结料批数<input id="piece" type="number" inputmode="decimal"></label>
           <label>工程师借用 ENG（%）<input id="eng" type="number" inputmode="decimal" placeholder="0"></label>
@@ -923,13 +923,26 @@ function addRecord(){
   }
   window.__rmForce = false;
   var arr = load();
+  var mname = mkNameOfVal(m);
   if (editingId !== null) {
     var idx = arr.findIndex(function(x){ return String(x.id) === String(editingId); });
     if (idx >= 0) {
-      Object.assign(arr[idx], { date: date, shift: shift, daynight: daynight, machine: m, real: real, piece: piece, eng: eng, standby: standby, remark: remark, updatedAt: Date.now() });
+      Object.assign(arr[idx], { date: date, shift: shift, daynight: daynight, machine: m, mname: mname, real: real, piece: piece, eng: eng, standby: standby, remark: remark, updatedAt: Date.now() });
     }
   } else {
-    arr.push({ id: Date.now() + Math.random(), date: date, shift: shift, daynight: daynight, machine: m, real: real, piece: piece, eng: eng, standby: standby, remark: remark, updatedAt: Date.now() });
+    var dup = null;
+    for (var qi = 0; qi < arr.length; qi++){
+      if (arr[qi].date === date && (arr[qi].daynight || "") === daynight && (arr[qi].shift || "") === shift) { dup = arr[qi]; break; }
+    }
+    if (dup){
+      var ok = confirm(date + " " + daynight + " " + shift + "班 已经提交过（机台 " + machineLabel(dup) + "，实作 " + numFmt(dup.real) + "）。\n是否用这次填写的内容修改那条记录？");
+      if (!ok) return;
+      Object.assign(dup, { machine: m, mname: mname, real: real, piece: piece, eng: eng, standby: standby, remark: remark, updatedAt: Date.now() });
+      save(arr); resetForm(); render();
+      toast("已修改 " + date + " " + daynight + " " + shift + "班 的记录");
+      return;
+    }
+    arr.push({ id: Date.now() + Math.random(), date: date, shift: shift, daynight: daynight, machine: m, mname: mname, real: real, piece: piece, eng: eng, standby: standby, remark: remark, updatedAt: Date.now() });
   }
   save(arr);
   resetForm();
@@ -992,9 +1005,15 @@ function pickMachine(id){
   for (var i = 0; i < a.length; i++) if (a[i].id === id){
     document.getElementById("machine").value = a[i].val;
     localStorage.setItem(MK_LAST, id);
+    window.__mkSel = id;
     closeMachinePick();
     return;
   }
+}
+function mkNameOfVal(v){
+  var a = mkList();
+  for (var i = 0; i < a.length; i++) if (String(a[i].val) === String(v) && a[i].name && String(a[i].name).trim() !== String(a[i].val)) return String(a[i].name).trim();
+  return "";
 }
 function addMachinePreset(){
   var n = (document.getElementById("mkName").value || "").trim();
@@ -1106,7 +1125,7 @@ function render(){
     sR += r.real; sP += r.piece; n++;
     dR += r.real; dP += r.piece;
     rowIdx++;
-    html += '<tr><td>' + r.date + '</td><td>' + esc((r.shift || "") + (r.daynight || "")) + '</td><td>' + esc(effMachine(r)) + '</td><td>' + fmt(r.real) + '</td><td>' + fmt(r.piece) + '</td><td><button class="act edit-btn" onclick="editRecord(\'' + r.id + '\')">编辑</button><button class="act del-btn" onclick="del(\'' + r.id + '\')">删除</button></td><td class="note">' + esc(r.remark || "") + '</td></tr>';
+    html += '<tr><td>' + r.date + '</td><td>' + esc((r.shift || "") + (r.daynight || "")) + '</td><td>' + esc(machineLabel(r)) + '</td><td>' + fmt(r.real) + '</td><td>' + fmt(r.piece) + '</td><td><button class="act edit-btn" onclick="editRecord(\'' + r.id + '\')">编辑</button><button class="act del-btn" onclick="del(\'' + r.id + '\')">删除</button></td><td class="note">' + esc(r.remark || "") + '</td></tr>';
   });
   flushKey(); flushDay();
   html += '</tbody></table>';
@@ -1263,8 +1282,9 @@ function generatePortraitImage(onlyPage){
       function rightText(txt, x, y, f, fill){
         ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillStyle = fill; ctx.font = f; ctx.fillText(txt, x, y);
       }
-      function centerText(txt, x, y, f, fill){
-        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = fill; ctx.font = f; ctx.fillText(txt, x, y);
+      function centerText(txt, x, y, f, fill, maxW){
+        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = fill; ctx.font = f;
+        if (maxW && maxW > 0) ctx.fillText(txt, x, y, maxW); else ctx.fillText(txt, x, y);
       }
       var DP = 1 / dpr;
       function sn(v){ return (Math.round(v * dpr - 0.5) + 0.5) / dpr; }
@@ -1310,7 +1330,13 @@ function generatePortraitImage(onlyPage){
           if (r) { sReal += Number(r.real) || 0; sPiece += Number(r.piece) || 0; }
           centerText(date ? fmtMD(date) : "", (xs[0] + xs[1]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
           centerText(r ? (r.shift || "A") : "", (xs[1] + xs[2]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
-          centerText(r ? effMachine(r) : "", (xs[2] + xs[3]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
+          var mcx = (xs[2] + xs[3]) / 2, mw = (xs[3] - xs[2]) - 4, mnm = (r && r.mname) ? String(r.mname).trim() : "";
+          if (mnm){
+            centerText(mnm, mcx, y + ROW_H / 2 - 6, font("400", 8), mauve, mw);
+            centerText(r ? effMachine(r) : "", mcx, y + ROW_H / 2 + 5, font("400", 10.5), ink, mw);
+          } else {
+            centerText(r ? effMachine(r) : "", mcx, y + ROW_H / 2 + 0.5, font("400", 11), ink, mw);
+          }
           centerText(r ? numFmt(r.real) : "", (xs[3] + xs[4]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
           centerText(r ? numFmt(r.piece) : "", (xs[4] + xs[5]) / 2, y + ROW_H / 2 + 0.5, font("400", 11), ink);
           drawRemark(ctx, r ? String(r.remark || "") : "", xs[5] + 5, y + ROW_H / 2 + 0.5, (MARGIN + TW - 4) - (xs[5] + 5), [8.5, 8, 7.5, 7, 6.5], 2, mauve, 1.25);
@@ -1429,9 +1455,10 @@ function generateImageLand(onlyPage){
         ctx.textAlign = "right"; ctx.textBaseline = "middle";
         ctx.fillStyle = fill; ctx.font = f; ctx.fillText(txt, x, y);
       }
-      function centerText(txt, x, y, f, fill){
+      function centerText(txt, x, y, f, fill, maxW){
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillStyle = fill; ctx.font = f; ctx.fillText(txt, x, y);
+        ctx.fillStyle = fill; ctx.font = f;
+        if (maxW && maxW > 0) ctx.fillText(txt, x, y, maxW); else ctx.fillText(txt, x, y);
       }
       function leftText(txt, x, y, f, fill, maxW){
         ctx.textAlign = "left"; ctx.textBaseline = "middle";
@@ -1499,7 +1526,7 @@ function generateImageLand(onlyPage){
             var date = block[di] || null;
             var r = date ? map[date] : null;
             if (r) { sReal += Number(r.real) || 0; sPiece += Number(r.piece) || 0; }
-            var machine = r ? effMachine(r) : "";
+            var machine = r ? machineLabel(r) : "";
             var real = r ? numFmt(r.real) : "";
             var piece = r ? numFmt(r.piece) : "";
             var remark = r ? String(r.remark || "") : "";
@@ -1508,7 +1535,13 @@ function generateImageLand(onlyPage){
             var band = r ? (r.shift || "A") : "";
             centerText(date ? fmtMD(date) : "", (xs[0] + xs[1]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
             centerText(band, (xs[1] + xs[2]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
-            centerText(machine, (xs[2] + xs[3]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
+            var mcx2 = (xs[2] + xs[3]) / 2, mw2 = (xs[3] - xs[2]) - 3, mnm2 = (r && r.mname) ? String(r.mname).trim() : "";
+            if (mnm2){
+              centerText(mnm2, mcx2, y + ROW_H / 2 - 3.6, font("400", 6.8), mauve, mw2);
+              centerText(r ? effMachine(r) : "", mcx2, y + ROW_H / 2 + 3.8, font("400", 8), ink, mw2);
+            } else {
+              centerText(machine, mcx2, y + ROW_H / 2 + 0.5, font("400", 8.5), ink, mw2);
+            }
             centerText(real, (xs[3] + xs[4]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
             centerText(piece, (xs[4] + xs[5]) / 2, y + ROW_H / 2 + 0.5, font("400", 9.5), ink);
             drawRemark(ctx, remark, rmx0, y + ROW_H / 2 + 0.5, rmx1 - rmx0, [8, 7.5, 7, 6.5], 2, mauve, 1.1);
@@ -1778,7 +1811,7 @@ function buildReportHTML(rep){
         var date = block[di] || null;
         var r = date ? map[date] : null;
         if (r) { sReal += Number(r.real) || 0; sPiece += Number(r.piece) || 0; }
-        var machine = r ? effMachine(r) : "";
+        var machine = r ? machineLabel(r) : "";
         var real = r ? numFmt(r.real) : "";
         var piece = r ? numFmt(r.piece) : "";
         var remark = r ? String(r.remark || "") : "";
@@ -1848,7 +1881,7 @@ function buildReportHTMLPortrait(rep){
         h += '<tr>'
           + '<td style="white-space:nowrap">' + (date ? fmtMD(date) : "") + '</td>'
           + '<td>' + esc(r ? (r.shift || "A") : "") + '</td>'
-          + '<td>' + esc(r ? effMachine(r) : "") + '</td>'
+          + '<td>' + esc(r ? machineLabel(r) : "") + '</td>'
           + '<td class="c">' + (r ? numFmt(r.real) : "") + '</td>'
           + '<td class="c">' + (r ? numFmt(r.piece) : "") + '</td>'
           + '<td class="l">' + esc(r ? String(r.remark || "") : "") + '</td>'
@@ -1907,6 +1940,24 @@ function remarkInfo(len, portrait, maxPt){
   return { pt: 6.5, style: 19, ht: 19 };
 }
 /* 有效机台 = (100 − ENG − Standby) ÷ 100 × 实际机台 */
+function machineCellX(r){
+  var v = xe(effMachine(r));
+  var nm = (r && r.mname) ? String(r.mname).trim() : "";
+  return nm ? (xe(nm) + "&#10;" + v) : v;
+}
+
+function machineCell(r){
+  var v = effMachine(r);
+  var nm = (r && r.mname) ? String(r.mname).trim() : "";
+  return nm ? (nm + "\n" + v) : v;
+}
+
+function machineLabel(r){
+  var v = effMachine(r);
+  var nm = (r && r.mname) ? String(r.mname).trim() : "";
+  return nm ? (nm + " " + v) : v;
+}
+
 function effMachine(r){
   if (!r) return "";
   var cm = String(cleanMachine(r.machine) || "").trim();
@@ -1990,6 +2041,8 @@ function downloadPortraitTable(rep){
     '<Style ss:ID="ln"><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#8FA3BF"/></Borders></Style>' +
     '<Style ss:ID="g"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Bold="1" ss:Color="#13325C"/><Interior ss:Color="#EDF2FA" ss:Pattern="Solid"/>' + BORD4 + '</Style>' +
     '<Style ss:ID="h"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="10" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#13325C" ss:Pattern="Solid"/></Style>' +
+    '<Style ss:ID="mk"><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/><Font ss:FontName="微软雅黑" ss:Size="10"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
+    '<Style ss:ID="mk8"><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/><Font ss:FontName="微软雅黑" ss:Size="8"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
     '<Style ss:ID="c"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="10"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
     '<Style ss:ID="l"><Alignment ss:Horizontal="Left" ss:Vertical="Center" ss:WrapText="1"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Color="#46556E"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
     '<Style ss:ID="s"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Bold="1" ss:Color="#13325C"/><Interior ss:Color="#DDE7F4" ss:Pattern="Solid"/>' + BORD4 + '</Style>' +
@@ -2024,7 +2077,7 @@ function downloadPortraitTable(rep){
         if (r){ sR += Number(r.real) || 0; sP += Number(r.piece) || 0; }
         var row = '<Cell ss:StyleID="c"><Data ss:Type="String">' + (date ? fmtMD(date) : "") + '</Data></Cell>'
           + '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(r ? (r.shift || "A") : "") + '</Data></Cell>'
-          + '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(r ? effMachine(r) : "") + '</Data></Cell>'
+          + '<Cell ss:StyleID="mk"><Data ss:Type="String">' + (r ? machineCellX(r) : "") + '</Data></Cell>'
           + (r ? '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(numFmt(r.real)) + '</Data></Cell>' : '<Cell ss:StyleID="c"/>')
           + (r ? '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(numFmt(r.piece)) + '</Data></Cell>' : '<Cell ss:StyleID="c"/>')
           + '<Cell ss:StyleID="l"><Data ss:Type="String">' + xe(r ? (r.remark || "") : "") + '</Data></Cell>';
@@ -2099,6 +2152,8 @@ function downloadTableReport(){
     '<Style ss:ID="sec0"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="11"/></Style>' +
     '<Style ss:ID="g"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Bold="1" ss:Color="#13325C"/><Interior ss:Color="#EDF2FA" ss:Pattern="Solid"/>' + BORD4 + '</Style>' +
     '<Style ss:ID="h"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="10" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#13325C" ss:Pattern="Solid"/></Style>' +
+    '<Style ss:ID="mk"><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/><Font ss:FontName="微软雅黑" ss:Size="10"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
+    '<Style ss:ID="mk8"><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/><Font ss:FontName="微软雅黑" ss:Size="8"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
     '<Style ss:ID="c"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="10"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
     '<Style ss:ID="r"><Alignment ss:Horizontal="Right" ss:Vertical="Center"/><Font ss:FontName="微软雅黑" ss:Size="10"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
     '<Style ss:ID="l"><Alignment ss:Horizontal="Left" ss:Vertical="Center" ss:WrapText="1"/><Font ss:FontName="微软雅黑" ss:Size="9" ss:Color="#46556E"/><Interior ss:Color="#FFFFFF" ss:Pattern="Solid"/>' + BORD + '</Style>' +
@@ -2128,7 +2183,7 @@ function downloadTableReport(){
         var row = '';
         row += '<Cell ss:StyleID="c"><Data ss:Type="String">' + (date ? fmtMD(date) : "") + '</Data></Cell>';
         row += '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(r ? (r.shift || "A") : "") + '</Data></Cell>';
-        row += '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(r ? effMachine(r) : "") + '</Data></Cell>';
+        row += '<Cell ss:StyleID="mk8"><Data ss:Type="String">' + (r ? machineCellX(r) : "") + '</Data></Cell>';
         row += r ? '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(numFmt(r.real)) + '</Data></Cell>' : '<Cell ss:StyleID="c"/>';
         row += r ? '<Cell ss:StyleID="c"><Data ss:Type="String">' + xe(numFmt(r.piece)) + '</Data></Cell>' : '<Cell ss:StyleID="c"/>';
         row += '<Cell ss:StyleID="l"><Data ss:Type="String">' + xe(r ? (r.remark || "") : "") + '</Data></Cell>';
@@ -2333,7 +2388,7 @@ function buildXlsx(rep){
           addRow([
             cell("A", date ? fmtMD(date) : "", "s", 9),
             cell("B", r ? (r.shift || "A") : "", "s", 9),
-            cell("C", r ? effMachine(r) : "", "s", 9),
+            cell("C", r ? machineLabel(r) : "", "s", 9),
             cell("D", r ? (Number(r.real) || 0) : "", r ? "n" : "s", r ? 14 : 9),
             cell("E", r ? (Number(r.piece) || 0) : "", r ? "n" : "s", r ? 14 : 9),
             cell("F", r ? (r.remark || "") : "", "s", remarkStyle((r ? (r.remark || "") : "").length, true))
@@ -2393,7 +2448,7 @@ function buildXlsx(rep){
           if (r) { sums[sec].r += Number(r.real) || 0; sums[sec].p += Number(r.piece) || 0; }
           dc.push(cell(cols[0], date ? fmtMD(date) : "", "s", 9));
           dc.push(cell(cols[1], r ? (r.shift || "A") : "", "s", 9));
-          dc.push(cell(cols[2], r ? effMachine(r) : "", "s", 9));
+          dc.push(cell(cols[2], r ? machineLabel(r) : "", "s", 9));
           dc.push(cell(cols[3], r ? (Number(r.real) || 0) : "", r ? "n" : "s", r ? 14 : 9));
           dc.push(cell(cols[4], r ? (Number(r.piece) || 0) : "", r ? "n" : "s", r ? 14 : 9));
           dc.push(cell(cols[5], r ? (r.remark || "") : "", "s", remarkStyle((r ? (r.remark || "") : "").length, false, ROW_PT)));
@@ -2446,15 +2501,15 @@ function buildXlsx(rep){
     '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
     (PORT
       ? '<cols><col min="1" max="1" width="9.5" customWidth="1"/><col min="2" max="2" width="5.5" customWidth="1"/>' +
-        '<col min="3" max="3" width="8" customWidth="1"/><col min="4" max="4" width="10" customWidth="1"/>' +
+        '<col min="3" max="3" width="13" customWidth="1"/><col min="4" max="4" width="10" customWidth="1"/>' +
         '<col min="5" max="5" width="9" customWidth="1"/><col min="6" max="6" width="34" customWidth="1"/></cols>'
       : '<cols><col min="1" max="1" width="8" customWidth="1"/><col min="2" max="2" width="4.5" customWidth="1"/>' +
-        '<col min="3" max="3" width="7.5" customWidth="1"/><col min="4" max="4" width="9.5" customWidth="1"/>' +
-        '<col min="5" max="5" width="8" customWidth="1"/><col min="6" max="6" width="34" customWidth="1"/>' +
+        '<col min="3" max="3" width="11" customWidth="1"/><col min="4" max="4" width="9.5" customWidth="1"/>' +
+        '<col min="5" max="5" width="8" customWidth="1"/><col min="6" max="6" width="32" customWidth="1"/>' +
         '<col min="7" max="7" width="2" customWidth="1"/>' +
         '<col min="8" max="8" width="8" customWidth="1"/><col min="9" max="9" width="4.5" customWidth="1"/>' +
-        '<col min="10" max="10" width="7.5" customWidth="1"/><col min="11" max="11" width="9.5" customWidth="1"/>' +
-        '<col min="12" max="12" width="8" customWidth="1"/><col min="13" max="13" width="34" customWidth="1"/></cols>') +
+        '<col min="10" max="10" width="11" customWidth="1"/><col min="11" max="11" width="9.5" customWidth="1"/>' +
+        '<col min="12" max="12" width="8" customWidth="1"/><col min="13" max="13" width="32" customWidth="1"/></cols>') +
     '<sheetData>' + sheetRows + '</sheetData>' + mergeXml + breakXml +
     '<pageMargins left="0.3" right="0.3" top="0.25" bottom="0.25" header="0.08" footer="0.08"/>' +
     '<pageSetup paperSize="9" orientation="' + (PORT ? "portrait" : "landscape") + '" fitToWidth="1" fitToHeight="0"/>' +
@@ -2846,7 +2901,7 @@ function viewAcc(id){
         + (all ? '<td style="padding:6px 4px;color:' + (x.cur ? "#e8622c" : "#2a4a6b") + '">' + x.acc + '</td>' : '')
         + '<td style="padding:6px 4px;white-space:nowrap">' + (r.date || "") + '</td>'
         + '<td style="padding:6px 4px;text-align:center">' + (r.daynight || "") + (r.shift || "") + '</td>'
-        + '<td style="padding:6px 4px">' + effMachine(r) + '</td>'
+        + '<td style="padding:6px 4px">' + machineLabel(r) + '</td>'
         + '<td style="padding:6px 4px;text-align:center">' + (r.real || 0) + '</td>'
         + '<td style="padding:6px 4px;text-align:center">' + (r.piece || 0) + '</td>'
         + '</tr>';
@@ -3345,7 +3400,7 @@ function renderGroups(){
         +'<div class="grp-detail">'
         +'<div class="mini-head"><span>日期</span><span>机台</span><span>实作</span><span>结料</span><span>操作</span></div>'
         +rows.map(function(r){
-          return '<div class="mini-row"><span>'+fmtMD(r.date)+'</span><span>'+esc(effMachine(r))+'</span><span>'+numFmt(r.real)+'</span><span>'+numFmt(r.piece)+'</span><span class="mini-act"><button class="e" onclick="editRecord(\''+r.id+'\')">编辑</button><button class="d" onclick="del(\''+r.id+'\')">删除</button></span>'
+          return '<div class="mini-row"><span>'+fmtMD(r.date)+'</span><span>'+esc(machineLabel(r))+'</span><span>'+numFmt(r.real)+'</span><span>'+numFmt(r.piece)+'</span><span class="mini-act"><button class="e" onclick="editRecord(\''+r.id+'\')">编辑</button><button class="d" onclick="del(\''+r.id+'\')">删除</button></span>'
           +(r.remark?'<div class="note">备注：'+esc(r.remark)+'</div>':'')+'</div>';
         }).join('')+'</div></div>';
     });
@@ -3354,7 +3409,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.39";
+var CUR_VER = "5.41";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
