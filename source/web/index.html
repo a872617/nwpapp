@@ -379,6 +379,17 @@ textarea{min-height:58px;resize:vertical}
   </div>
 </div>
 
+<div id="dupModal" class="msheet" onclick="if(event.target===this)closeDupTip()">
+  <div class="ms-card">
+    <div class="ms-head"><span>这条记录已存在</span></div>
+    <div id="dupMsg" style="font-size:13px;color:#46556E;line-height:1.7;margin:2px 2px 14px"></div>
+    <div style="display:flex;gap:10px">
+      <button type="button" onclick="closeDupTip()" style="flex:1;padding:12px;border:none;border-radius:10px;background:#F2F6FB;color:#5a6b80;font-size:14px">确定</button>
+      <button type="button" onclick="dupGoEdit()" style="flex:1;padding:12px;border:none;border-radius:10px;background:#13325C;color:#fff;font-size:14px;font-weight:600">编辑</button>
+    </div>
+  </div>
+</div>
+
 <div id="machinePick" class="msheet" onclick="if(event.target===this)closeMachinePick()">
   <div class="ms-card">
     <div class="ms-head"><span>选择机台</span><button type="button" onclick="closeMachinePick()">关闭</button></div>
@@ -935,11 +946,7 @@ function addRecord(){
       if (arr[qi].date === date && (arr[qi].daynight || "") === daynight && (arr[qi].shift || "") === shift) { dup = arr[qi]; break; }
     }
     if (dup){
-      var ok = confirm(date + " " + daynight + " " + shift + "班 已经提交过（机台 " + machineLabel(dup) + "，实作 " + numFmt(dup.real) + "）。\n是否用这次填写的内容修改那条记录？");
-      if (!ok) return;
-      Object.assign(dup, { machine: m, mname: mname, real: real, piece: piece, eng: eng, standby: standby, remark: remark, updatedAt: Date.now() });
-      save(arr); resetForm(); render();
-      toast("已修改 " + date + " " + daynight + " " + shift + "班 的记录");
+      askDupTip(date + " " + daynight + " " + shift + "班 已经提交过（机台 " + effMachine(dup) + "，实作 " + numFmt(dup.real) + "，结料 " + numFmt(dup.piece) + "）。", dup.id);
       return;
     }
     arr.push({ id: Date.now() + Math.random(), date: date, shift: shift, daynight: daynight, machine: m, mname: mname, real: real, piece: piece, eng: eng, standby: standby, remark: remark, updatedAt: Date.now() });
@@ -986,6 +993,19 @@ function mkLastVal(){
   for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i].val;
   return "";
 }
+var __dupId = null;
+function askDupTip(msg, id){
+  __dupId = id;
+  document.getElementById("dupMsg").textContent = msg + " 点「编辑」可修改这条记录，点「确定」本次不保存。";
+  document.getElementById("dupModal").classList.add("show");
+}
+function closeDupTip(){ document.getElementById("dupModal").classList.remove("show"); }
+function dupGoEdit(){
+  var id = __dupId;
+  closeDupTip();
+  if (id !== null) editRecord(id);
+}
+
 function openMachinePick(){ renderMachinePick(); document.getElementById("machinePick").classList.add("show"); }
 function closeMachinePick(){ document.getElementById("machinePick").classList.remove("show"); }
 function renderMachinePick(){
@@ -1125,7 +1145,7 @@ function render(){
     sR += r.real; sP += r.piece; n++;
     dR += r.real; dP += r.piece;
     rowIdx++;
-    html += '<tr><td>' + r.date + '</td><td>' + esc((r.shift || "") + (r.daynight || "")) + '</td><td>' + esc(machineLabel(r)) + '</td><td>' + fmt(r.real) + '</td><td>' + fmt(r.piece) + '</td><td><button class="act edit-btn" onclick="editRecord(\'' + r.id + '\')">编辑</button><button class="act del-btn" onclick="del(\'' + r.id + '\')">删除</button></td><td class="note">' + esc(r.remark || "") + '</td></tr>';
+    html += '<tr><td>' + r.date + '</td><td>' + esc((r.shift || "") + (r.daynight || "")) + '</td><td>' + esc(effMachine(r)) + '</td><td>' + fmt(r.real) + '</td><td>' + fmt(r.piece) + '</td><td><button class="act edit-btn" onclick="editRecord(\'' + r.id + '\')">编辑</button><button class="act del-btn" onclick="del(\'' + r.id + '\')">删除</button></td><td class="note">' + esc(r.remark || "") + '</td></tr>';
   });
   flushKey(); flushDay();
   html += '</tbody></table>';
@@ -1526,7 +1546,7 @@ function generateImageLand(onlyPage){
             var date = block[di] || null;
             var r = date ? map[date] : null;
             if (r) { sReal += Number(r.real) || 0; sPiece += Number(r.piece) || 0; }
-            var machine = r ? machineLabel(r) : "";
+            var machine = r ? effMachine(r) : "";
             var real = r ? numFmt(r.real) : "";
             var piece = r ? numFmt(r.piece) : "";
             var remark = r ? String(r.remark || "") : "";
@@ -1811,7 +1831,7 @@ function buildReportHTML(rep){
         var date = block[di] || null;
         var r = date ? map[date] : null;
         if (r) { sReal += Number(r.real) || 0; sPiece += Number(r.piece) || 0; }
-        var machine = r ? machineLabel(r) : "";
+        var machine = r ? effMachine(r) : "";
         var real = r ? numFmt(r.real) : "";
         var piece = r ? numFmt(r.piece) : "";
         var remark = r ? String(r.remark || "") : "";
@@ -1881,7 +1901,7 @@ function buildReportHTMLPortrait(rep){
         h += '<tr>'
           + '<td style="white-space:nowrap">' + (date ? fmtMD(date) : "") + '</td>'
           + '<td>' + esc(r ? (r.shift || "A") : "") + '</td>'
-          + '<td>' + esc(r ? machineLabel(r) : "") + '</td>'
+          + '<td>' + esc(r ? effMachine(r) : "") + '</td>'
           + '<td class="c">' + (r ? numFmt(r.real) : "") + '</td>'
           + '<td class="c">' + (r ? numFmt(r.piece) : "") + '</td>'
           + '<td class="l">' + esc(r ? String(r.remark || "") : "") + '</td>'
@@ -2388,7 +2408,7 @@ function buildXlsx(rep){
           addRow([
             cell("A", date ? fmtMD(date) : "", "s", 9),
             cell("B", r ? (r.shift || "A") : "", "s", 9),
-            cell("C", r ? machineLabel(r) : "", "s", 9),
+            cell("C", r ? effMachine(r) : "", "s", 9),
             cell("D", r ? (Number(r.real) || 0) : "", r ? "n" : "s", r ? 14 : 9),
             cell("E", r ? (Number(r.piece) || 0) : "", r ? "n" : "s", r ? 14 : 9),
             cell("F", r ? (r.remark || "") : "", "s", remarkStyle((r ? (r.remark || "") : "").length, true))
@@ -2448,7 +2468,7 @@ function buildXlsx(rep){
           if (r) { sums[sec].r += Number(r.real) || 0; sums[sec].p += Number(r.piece) || 0; }
           dc.push(cell(cols[0], date ? fmtMD(date) : "", "s", 9));
           dc.push(cell(cols[1], r ? (r.shift || "A") : "", "s", 9));
-          dc.push(cell(cols[2], r ? machineLabel(r) : "", "s", 9));
+          dc.push(cell(cols[2], r ? effMachine(r) : "", "s", 9));
           dc.push(cell(cols[3], r ? (Number(r.real) || 0) : "", r ? "n" : "s", r ? 14 : 9));
           dc.push(cell(cols[4], r ? (Number(r.piece) || 0) : "", r ? "n" : "s", r ? 14 : 9));
           dc.push(cell(cols[5], r ? (r.remark || "") : "", "s", remarkStyle((r ? (r.remark || "") : "").length, false, ROW_PT)));
@@ -2901,7 +2921,7 @@ function viewAcc(id){
         + (all ? '<td style="padding:6px 4px;color:' + (x.cur ? "#e8622c" : "#2a4a6b") + '">' + x.acc + '</td>' : '')
         + '<td style="padding:6px 4px;white-space:nowrap">' + (r.date || "") + '</td>'
         + '<td style="padding:6px 4px;text-align:center">' + (r.daynight || "") + (r.shift || "") + '</td>'
-        + '<td style="padding:6px 4px">' + machineLabel(r) + '</td>'
+        + '<td style="padding:6px 4px">' + effMachine(r) + '</td>'
         + '<td style="padding:6px 4px;text-align:center">' + (r.real || 0) + '</td>'
         + '<td style="padding:6px 4px;text-align:center">' + (r.piece || 0) + '</td>'
         + '</tr>';
@@ -3400,7 +3420,7 @@ function renderGroups(){
         +'<div class="grp-detail">'
         +'<div class="mini-head"><span>日期</span><span>机台</span><span>实作</span><span>结料</span><span>操作</span></div>'
         +rows.map(function(r){
-          return '<div class="mini-row"><span>'+fmtMD(r.date)+'</span><span>'+esc(machineLabel(r))+'</span><span>'+numFmt(r.real)+'</span><span>'+numFmt(r.piece)+'</span><span class="mini-act"><button class="e" onclick="editRecord(\''+r.id+'\')">编辑</button><button class="d" onclick="del(\''+r.id+'\')">删除</button></span>'
+          return '<div class="mini-row"><span>'+fmtMD(r.date)+'</span><span>'+esc(effMachine(r))+'</span><span>'+numFmt(r.real)+'</span><span>'+numFmt(r.piece)+'</span><span class="mini-act"><button class="e" onclick="editRecord(\''+r.id+'\')">编辑</button><button class="d" onclick="del(\''+r.id+'\')">删除</button></span>'
           +(r.remark?'<div class="note">备注：'+esc(r.remark)+'</div>':'')+'</div>';
         }).join('')+'</div></div>';
     });
@@ -3409,7 +3429,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.41";
+var CUR_VER = "5.42";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
