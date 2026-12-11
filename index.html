@@ -1733,8 +1733,13 @@ function remarkInfo(len, portrait, maxPt){
 /* 有效机台 = (100 − ENG − Standby) ÷ 100 × 实际机台 */
 function effMachine(r){
   if (!r) return "";
-  var raw = String(cleanMachine(r.machine) || "").replace(/[^0-9.]/g, "");
-  if (raw === "" || isNaN(Number(raw))) return String(cleanMachine(r.machine) || "");
+  var cm = String(cleanMachine(r.machine) || "").trim();
+  if (!/^[0-9]+([.][0-9]+)?$/.test(cm)) return cm;   /* 非纯数字机台（如 A1）原样显示 */
+  var raw = cm;
+  /* 只填了机台、未填 ENG/Standby：不套公式，直接用机台原值 */
+  var hasE = !(r.eng === undefined || r.eng === null || String(r.eng).trim() === "" || String(r.eng).trim() === "0");
+  var hasS = !(r.standby === undefined || r.standby === null || String(r.standby).trim() === "" || String(r.standby).trim() === "0");
+  if (!hasE && !hasS) return String(raw);
   var m = Number(raw), e = Number(r.eng) || 0, sb = Number(r.standby) || 0;
   var v = (100 - e - sb) / 100 * m;
   return String(Math.round(v * 100) / 100);
@@ -3172,7 +3177,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.32";
+var CUR_VER = "5.33";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
