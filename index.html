@@ -1110,21 +1110,13 @@ function drawRemark(ctx, text, x, yCenter, maxW, sizes, maxLines, color, lhF){
 }
 
 var __pgMode = "land", __pgTotal = 1;
-function askReportPage(mode){
-  var arr = load();
-  if (!arr.length) { alert("没有数据可生成图片"); return; }
-  var rep = buildReport();
-  var total = mode === "port" ? Math.ceil(rep.groups.length * 2 / 4) : Math.ceil(rep.groups.length / PAGE_GROUPS);
-  if (total <= 1) { if (mode === "port") generatePortraitImage(0); else generateImageLand(0); return; }
-  __pgMode = mode; __pgTotal = total;
-  var h = '<button class="all" onclick="doPickPage(0)">全部 ' + total + ' 页</button>';
-  for (var i = 1; i <= total; i++) h += '<button onclick="doPickPage(' + i + ')">第 ' + i + ' 页</button>';
-  document.getElementById("ppGrid").innerHTML = h;
-  document.getElementById("ppSub").textContent = (mode === "port" ? "竖版 A4" : "横版 A4") + " · 共 " + total + " 页";
-  document.getElementById("pagePick").classList.add("show");
-}
 function doPickPage(n){
   document.getElementById("pagePick").classList.remove("show");
+  if (__pgMode === "save"){
+    if (n === 0) savePages(lastCanvases.map(function(_, i){ return i; }));
+    else savePages([n - 1]);
+    return;
+  }
   if (__pgMode === "port") generatePortraitImage(n); else generateImageLand(n);
 }
 
@@ -1281,7 +1273,8 @@ function generatePortraitImage(onlyPage){
 }
 
 function generateImage(){
-  askReportPage(REP_MODE === "port" ? "port" : "land");
+  if (REP_MODE === "port") { generatePortraitImage(0); return; }
+  generateImageLand(0);
 }
 function generateImageLand(onlyPage){
   try {
@@ -1483,6 +1476,38 @@ box(bx, top, COL_W, GRP_H, grid);
 }
 
 function downloadPreview(){
+  if (!lastCanvases.length) { alert("请先生成图片"); return; }
+  var total = lastCanvases.length;
+  if (total <= 1) { savePages([0]); return; }
+  __pgMode = "save"; __pgTotal = total;
+  var h = '<button class="all" onclick="doPickPage(0)">全部 ' + total + ' 页</button>';
+  for (var i = 1; i <= total; i++) h += '<button onclick="doPickPage(' + i + ')">第 ' + i + ' 页</button>';
+  document.getElementById("ppGrid").innerHTML = h;
+  document.getElementById("ppSub").textContent = "保存图片 · 共 " + total + " 页，选择要保存的页";
+  document.getElementById("pagePick").classList.add("show");
+}
+function savePages(idxList){
+  var n = new Date();
+  function p(x){ return String(x).padStart(2,"0"); }
+  var base = "机台实作明细_" + n.getFullYear() + p(n.getMonth()+1) + p(n.getDate()) + "_" + p(n.getHours()) + p(n.getMinutes()) + p(n.getSeconds());
+  idxList.forEach(function(ci, oi){
+    var cv = lastCanvases[ci];
+    if (!cv) return;
+    setTimeout(function(){
+      var fname = base + (lastCanvases.length > 1 ? "_第" + (ci + 1) + "页" : "") + ".png";
+      cv.toBlob(function(blob){
+        if (!blob) { window.open(lastImgUrls[ci], "_blank"); return; }
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url; a.download = fname;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 30000);
+      }, "image/png");
+    }, oi * 500);
+  });
+  if (idxList.length > 1) toast("共 " + idxList.length + " 张，若未自动下载可长按图片保存");
+}
+function __oldDownloadPreview(){
   if (!lastCanvases.length) { alert("请先生成图片"); return; }
   var n = new Date();
   function p(x){ return String(x).padStart(2,"0"); }
@@ -3227,7 +3252,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.37";
+var CUR_VER = "5.38";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
