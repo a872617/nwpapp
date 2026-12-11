@@ -386,9 +386,10 @@ textarea{min-height:58px;resize:vertical}
   <div class="ms-card">
     <div class="ms-head"><span>这条记录已存在</span></div>
     <div id="dupMsg" style="font-size:13px;color:#46556E;line-height:1.7;margin:2px 2px 14px"></div>
-    <div style="display:flex;gap:10px">
-      <button type="button" onclick="closeDupTip()" style="flex:1;padding:12px;border:none;border-radius:10px;background:#F2F6FB;color:#5a6b80;font-size:14px">确定</button>
-      <button type="button" onclick="dupGoEdit()" style="flex:1;padding:12px;border:none;border-radius:10px;background:#13325C;color:#fff;font-size:14px;font-weight:600">编辑</button>
+    <div style="display:flex;flex-direction:column;gap:9px">
+      <button type="button" onclick="dupKeepNew()" style="padding:13px;border:none;border-radius:10px;background:#13325C;color:#fff;font-size:14px;font-weight:600">保留当前数据（用这次填写的内容进入编辑）</button>
+      <button type="button" onclick="dupLoadOld()" style="padding:13px;border:none;border-radius:10px;background:#EDF2FA;color:#13325C;font-size:14px;font-weight:600">读取数据（载入原来那条再改）</button>
+      <button type="button" onclick="closeDupTip()" style="padding:12px;border:none;border-radius:10px;background:#F6F8FB;color:#8a99ab;font-size:13px">确定（本次不保存）</button>
     </div>
   </div>
 </div>
@@ -1001,11 +1002,22 @@ function mkLastVal(){
 var __dupId = null;
 function askDupTip(msg, id){
   __dupId = id;
-  document.getElementById("dupMsg").textContent = msg + " 点「编辑」可修改这条记录，点「确定」本次不保存。";
+  document.getElementById("dupMsg").textContent = msg;
   document.getElementById("dupModal").classList.add("show");
 }
 function closeDupTip(){ document.getElementById("dupModal").classList.remove("show"); }
-function dupGoEdit(){
+function dupKeepNew(){
+  var id = __dupId;
+  closeDupTip();
+  if (id === null) return;
+  editingId = id;
+  document.getElementById("addBtn").textContent = "保存修改";
+  document.getElementById("cancelBtn").style.display = "block";
+  switchTab("input");
+  window.scrollTo(0, 0);
+  toast("已进入修改（用这次填写的内容），点「保存修改」后覆盖原记录");
+}
+function dupLoadOld(){
   var id = __dupId;
   closeDupTip();
   if (id !== null) editRecord(id);
@@ -3440,7 +3452,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.43";
+var CUR_VER = "5.44";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
