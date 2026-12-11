@@ -57,6 +57,25 @@ textarea{min-height:58px;resize:vertical}
 .grp-sum b{color:var(--main)}
 .grp-detail{margin-top:10px;display:none}
 .grp-item.open .grp-detail{display:block}
+.mk-wrap{position:relative;display:block}
+.mk-wrap input{padding-right:38px}
+.mk-btn{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:32px;height:34px;border:none;background:#EDF2FA;border-radius:7px;color:#13325C;font-size:12px;line-height:1}
+.msheet{position:fixed;inset:0;background:rgba(10,20,35,.45);display:none;align-items:flex-end;justify-content:center;z-index:9998}
+.msheet.show{display:flex}
+.ms-card{background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:14px 14px 18px}
+.ms-head{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:700;color:#13325C;margin-bottom:10px}
+.ms-head button{border:none;background:#F2F6FB;color:#5a6b80;border-radius:8px;padding:6px 12px;font-size:12px}
+.ms-list{max-height:42vh;overflow:auto}
+.ms-row{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid #E3EBF5;border-radius:10px;margin-bottom:8px;font-size:14px;color:#13325C}
+.ms-row.on{border-color:#13325C;background:#F3F7FD}
+.ms-nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-vl{color:#8a99ab;font-size:13px}
+.ms-act button{border:none;background:#F2F6FB;color:#5a6b80;font-size:12px;padding:5px 9px;border-radius:7px;margin-left:6px}
+.ms-empty{color:#8a99ab;font-size:12.5px;padding:6px 2px 10px}
+.ms-add{display:flex;gap:8px;margin-top:6px}
+.ms-add input{flex:1;min-width:0;border:1px solid #D3DEEB;border-radius:10px;padding:10px;font-size:14px;min-height:42px}
+.ms-add input:first-child{flex:1.5}
+.ms-add button{border:none;background:#13325C;color:#fff;border-radius:10px;padding:0 16px;font-size:14px}
 #pagePick{position:fixed;inset:0;background:rgba(10,20,35,.45);display:none;align-items:center;justify-content:center;z-index:9999}
 #pagePick.show{display:flex}
 .pp-card{background:#fff;border-radius:16px;padding:18px;width:82%;max-width:360px;box-shadow:0 14px 40px rgba(9,24,44,.25)}
@@ -257,13 +276,13 @@ textarea{min-height:58px;resize:vertical}
           <label>日期<input id="date" type="date"></label>
           <label>班别<select id="daynight"><option value="白班">白班</option><option value="夜班">夜班</option></select></label>
           <label>班次<select id="shift"><option value="A">A班</option><option value="B">B班</option><option value="C">C班</option><option value="D">D班</option></select></label>
-          <label>机台<input id="machine" type="text"></label>
+          <label>机台<span class="mk-wrap"><input id="machine" type="text" placeholder="数值或选择"><button type="button" class="mk-btn" onclick="openMachinePick()">▾</button></span></label>
           <label>实作（颗）<input id="real" type="number" inputmode="decimal"></label>
           <label>结料批数<input id="piece" type="number" inputmode="decimal"></label>
           <label>工程师借用 ENG（%）<input id="eng" type="number" inputmode="decimal" placeholder="0"></label>
-          <label>待机时间 Standby（%）<input id="standby" type="number" inputmode="decimal" placeholder="0"></label>
+          <label>停机时间（%）<input id="standby" type="number" inputmode="decimal" placeholder="0"></label>
         </div>
-        <div class="fc-tip">机台数 =（100 − 工程师借用 − 待机时间）÷ 100 × 实际机台；ENG 与 Standby 都不填时，机台列直接显示录入的机台值。</div>
+        <div class="fc-tip">机台数 =（100 − 工程师借用 − 停机时间）÷ 100 × 实际机台；工程师借用与停机时间都不填时，机台列直接显示录入的机台值。</div>
         <label class="wide">备注<textarea id="remark" rows="2" oninput="updRemarkCount()" placeholder="选填，例如：换料 / 停机 30 分钟"></textarea><span class="rc-row"><span class="rc-hint">超出 35 字会自动缩小字号</span><span id="remarkCount" class="rc-tip">0 / 35 字</span></span></label>
         <div class="fc-foot">
           <button class="btn-cancel" id="cancelBtn" style="display:none" onclick="cancelEdit()">取消</button>
@@ -357,6 +376,18 @@ textarea{min-height:58px;resize:vertical}
   <div class="bar">
     <button class="save" onclick="downloadPreview()">保存图片</button>
     <button class="close" onclick="closePreview()">关闭</button>
+  </div>
+</div>
+
+<div id="machinePick" class="msheet" onclick="if(event.target===this)closeMachinePick()">
+  <div class="ms-card">
+    <div class="ms-head"><span>选择机台</span><button type="button" onclick="closeMachinePick()">关闭</button></div>
+    <div id="mkList" class="ms-list"></div>
+    <div class="ms-add">
+      <input id="mkName" type="text" placeholder="名称，如 新机台">
+      <input id="mkVal" type="number" inputmode="decimal" placeholder="数值">
+      <button type="button" onclick="addMachinePreset()">添加</button>
+    </div>
   </div>
 </div>
 
@@ -927,12 +958,78 @@ function editRecord(id){
 
 function cancelEdit(){
   editingId = null;
-  resetForm();
+  resetForm(true);
 }
 
-function resetForm(){
+/* ===== 自建机台菜单 ===== */
+var MK_KEY = "nwp_machines", MK_LAST = "nwp_machine_last";
+function mkList(){
+  try { var a = JSON.parse(localStorage.getItem(MK_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function mkSave(a){ localStorage.setItem(MK_KEY, JSON.stringify(a)); }
+function mkLastId(){ return localStorage.getItem(MK_LAST) || ""; }
+function mkLastVal(){
+  var id = mkLastId(), a = mkList();
+  for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i].val;
+  return "";
+}
+function openMachinePick(){ renderMachinePick(); document.getElementById("machinePick").classList.add("show"); }
+function closeMachinePick(){ document.getElementById("machinePick").classList.remove("show"); }
+function renderMachinePick(){
+  var a = mkList(), last = mkLastId(), h = "";
+  if (!a.length) h = '<div class="ms-empty">还没有自建机台，在下面填名称和数值添加，之后一直可用</div>';
+  for (var i = 0; i < a.length; i++){
+    var it = a[i];
+    h += '<div class="ms-row' + (it.id === last ? ' on' : '') + '" onclick="pickMachine(\'' + it.id + '\')">'
+      + '<span class="ms-nm">' + esc(it.name) + '</span><span class="ms-vl">' + esc(it.val) + '</span>'
+      + '<span class="ms-act"><button type="button" onclick="event.stopPropagation();editMachinePreset(\'' + it.id + '\')">修改</button>'
+      + '<button type="button" onclick="event.stopPropagation();delMachinePreset(\'' + it.id + '\')">删除</button></span></div>';
+  }
+  document.getElementById("mkList").innerHTML = h;
+}
+function pickMachine(id){
+  var a = mkList();
+  for (var i = 0; i < a.length; i++) if (a[i].id === id){
+    document.getElementById("machine").value = a[i].val;
+    localStorage.setItem(MK_LAST, id);
+    closeMachinePick();
+    return;
+  }
+}
+function addMachinePreset(){
+  var n = (document.getElementById("mkName").value || "").trim();
+  var v = (document.getElementById("mkVal").value || "").trim();
+  if (!v) { alert("请填写数值"); return; }
+  var a = mkList();
+  a.push({ id: "m" + Date.now() + Math.floor(Math.random() * 1000), name: n || v, val: v });
+  mkSave(a);
+  document.getElementById("mkName").value = ""; document.getElementById("mkVal").value = "";
+  renderMachinePick();
+}
+function editMachinePreset(id){
+  var a = mkList(), it = null;
+  for (var i = 0; i < a.length; i++) if (a[i].id === id) it = a[i];
+  if (!it) return;
+  var n = prompt("名称", it.name);
+  if (n === null) return;
+  var v = prompt("数值", it.val);
+  if (v === null) return;
+  if (!String(v).trim()) { alert("数值不能为空"); return; }
+  it.name = String(n).trim() || String(v).trim(); it.val = String(v).trim();
+  mkSave(a);
+  if (mkLastId() === id) document.getElementById("machine").value = it.val;
+  renderMachinePick();
+}
+function delMachinePreset(id){
+  if (!confirm("删除这个机台选项？")) return;
+  mkSave(mkList().filter(function(x){ return x.id !== id; }));
+  if (mkLastId() === id) localStorage.removeItem(MK_LAST);
+  renderMachinePick();
+}
+
+function resetForm(clearMachine){
   editingId = null;
-  document.getElementById("machine").value = "";
+  if (clearMachine) document.getElementById("machine").value = mkLastVal();
   document.getElementById("real").value = "";
   document.getElementById("piece").value = "";
   document.getElementById("eng").value = "";
@@ -949,9 +1046,14 @@ function del(id){
   arr.forEach(function(r){ if (String(r.id) === String(id)) hit.push(r); });
   trashPut(hit);
   save(arr.filter(function(r){ return String(r.id) !== String(id); }));
-  if (String(editingId) === String(id)) resetForm();
+  if (String(editingId) === String(id)) resetForm(true);
   render();
   toast("已移入回收箱");
+}
+
+function prefillMachine(){
+  var el = document.getElementById("machine");
+  if (el && !el.value) el.value = mkLastVal();
 }
 
 function render(){
@@ -3252,7 +3354,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.38";
+var CUR_VER = "5.39";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
@@ -3398,6 +3500,7 @@ function doUpdate(){
   var now = new Date();
   var d = now.getFullYear() + "-" + String(now.getMonth()+1).padStart(2,"0") + "-" + String(now.getDate()).padStart(2,"0");
   document.getElementById("date").value = d;
+  try { prefillMachine(); } catch(e){}
   try { updateTrashBar(); } catch(e){}
   render();
   renderGroups();
