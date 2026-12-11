@@ -32,6 +32,7 @@ main.content{padding:12px 16px}
 
 /* 录入卡片 */
 .form-card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 10px rgba(19,50,92,.08)}
+.fc-edit-tag{font-size:11px;font-weight:600;color:#E8622C;background:#FFF1E9;border-radius:6px;padding:1px 7px;margin-left:8px;vertical-align:middle}
 .fc-head{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:700;color:var(--ink);margin-bottom:12px}
 .fc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
 label{display:block;font-size:12px;font-weight:600;color:var(--sec);margin:0 0 4px}
@@ -288,7 +289,7 @@ textarea{min-height:58px;resize:vertical}
         <div class="fc-tip">机台数 =（100 − 工程师借用 − 停机时间）÷ 100 × 实际机台；工程师借用与停机时间都不填时，机台列直接显示录入的机台值。</div>
         <label class="wide">备注<textarea id="remark" rows="2" oninput="updRemarkCount()" placeholder="选填，例如：换料 / 停机 30 分钟"></textarea><span class="rc-row"><span class="rc-hint">超出 35 字会自动缩小字号</span><span id="remarkCount" class="rc-tip">0 / 35 字</span></span></label>
         <div class="fc-foot">
-          <button class="btn-cancel" id="cancelBtn" style="display:none" onclick="cancelEdit()">取消</button>
+          <button class="btn-cancel" id="cancelBtn" style="display:none" onclick="cancelEdit()">退出编辑</button>
           <button class="btn-submit" id="addBtn" onclick="addRecord()">提交</button>
         </div>
       </div>
@@ -978,6 +979,7 @@ function editRecord(id){
   updRemarkCount();
   document.getElementById("addBtn").textContent = "保存修改";
   document.getElementById("cancelBtn").style.display = "block";
+  setEditHead(true);
   switchTab("input");
   window.scrollTo(0, 0);
 }
@@ -1013,6 +1015,7 @@ function dupKeepNew(){
   editingId = id;
   document.getElementById("addBtn").textContent = "保存修改";
   document.getElementById("cancelBtn").style.display = "block";
+  setEditHead(true);
   switchTab("input");
   window.scrollTo(0, 0);
   toast("已进入修改（用这次填写的内容），点「保存修改」后覆盖原记录");
@@ -1085,6 +1088,18 @@ function delMachinePreset(id){
   renderMachinePick();
 }
 
+function setEditHead(on){
+  var h = document.querySelector(".fc-head");
+  if (!h) return;
+  if (on){
+    h.innerHTML = '编辑已有记录 <span class="fc-edit-tag">编辑中</span>';
+    h.classList.add("editing");
+  } else {
+    h.textContent = "当前录入";
+    h.classList.remove("editing");
+  }
+}
+
 function resetForm(clearMachine){
   editingId = null;
   if (clearMachine){ document.getElementById("machine").value = mkLastVal(); var tg0 = document.getElementById("mkNameTag"); if (tg0) tg0.textContent = mkNameOfVal(mkLastVal()); }
@@ -1094,8 +1109,9 @@ function resetForm(clearMachine){
   document.getElementById("standby").value = "";
   document.getElementById("remark").value = "";
   updRemarkCount();
-  document.getElementById("addBtn").textContent = "添加记录";
+  document.getElementById("addBtn").textContent = "提交";
   document.getElementById("cancelBtn").style.display = "none";
+  setEditHead(false);
 }
 
 function del(id){
@@ -3452,7 +3468,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.44";
+var CUR_VER = "5.45";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
