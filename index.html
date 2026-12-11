@@ -57,6 +57,9 @@ textarea{min-height:58px;resize:vertical}
 .grp-sum b{color:var(--main)}
 .grp-detail{margin-top:10px;display:none}
 .grp-item.open .grp-detail{display:block}
+.mk-lb{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.mk-tag{font-size:10.5px;font-weight:500;color:#13325C;background:#EDF2FA;border-radius:6px;padding:1px 6px;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-tag:empty{display:none}
 .mk-wrap{position:relative;display:block}
 .mk-wrap input{padding-right:38px}
 .mk-btn{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:32px;height:34px;border:none;background:#EDF2FA;border-radius:7px;color:#13325C;font-size:12px;line-height:1}
@@ -276,7 +279,7 @@ textarea{min-height:58px;resize:vertical}
           <label>日期<input id="date" type="date"></label>
           <label>班别<select id="daynight"><option value="白班">白班</option><option value="夜班">夜班</option></select></label>
           <label>班次<select id="shift"><option value="A">A班</option><option value="B">B班</option><option value="C">C班</option><option value="D">D班</option></select></label>
-          <label>机台<span class="mk-wrap"><input id="machine" type="text" placeholder="数值或选择" oninput="window.__mkSel=''"><button type="button" class="mk-btn" onclick="openMachinePick()">▾</button></span></label>
+          <label><span class="mk-lb"><span>机台</span><span id="mkNameTag" class="mk-tag"></span></span><span class="mk-wrap"><input id="machine" type="text" placeholder="数值或选择" oninput="window.__mkSel='';var t=document.getElementById('mkNameTag');if(t)t.textContent=''"><button type="button" class="mk-btn" onclick="openMachinePick()">▾</button></span></label>
           <label>实作（颗）<input id="real" type="number" inputmode="decimal"></label>
           <label>结料批数<input id="piece" type="number" inputmode="decimal"></label>
           <label>工程师借用 ENG（%）<input id="eng" type="number" inputmode="decimal" placeholder="0"></label>
@@ -964,6 +967,8 @@ function editRecord(id){
   document.getElementById("shift").value = r.shift || "A";
   document.getElementById("daynight").value = r.daynight || "白班";
   document.getElementById("machine").value = r.machine || "";
+  var mtg = document.getElementById("mkNameTag");
+  if (mtg) mtg.textContent = (r.mname && String(r.mname).trim() !== String(r.machine)) ? String(r.mname).trim() : "";
   document.getElementById("real").value = r.real;
   document.getElementById("piece").value = r.piece;
   document.getElementById("eng").value = (r.eng === undefined || r.eng === "" || r.eng === null) ? "" : r.eng;
@@ -1026,6 +1031,8 @@ function pickMachine(id){
     document.getElementById("machine").value = a[i].val;
     localStorage.setItem(MK_LAST, id);
     window.__mkSel = id;
+    var tg = document.getElementById("mkNameTag");
+    if (tg) tg.textContent = (a[i].name && String(a[i].name).trim() !== String(a[i].val)) ? String(a[i].name).trim() : "";
     closeMachinePick();
     return;
   }
@@ -1068,7 +1075,7 @@ function delMachinePreset(id){
 
 function resetForm(clearMachine){
   editingId = null;
-  if (clearMachine) document.getElementById("machine").value = mkLastVal();
+  if (clearMachine){ document.getElementById("machine").value = mkLastVal(); var tg0 = document.getElementById("mkNameTag"); if (tg0) tg0.textContent = mkNameOfVal(mkLastVal()); }
   document.getElementById("real").value = "";
   document.getElementById("piece").value = "";
   document.getElementById("eng").value = "";
@@ -1092,7 +1099,11 @@ function del(id){
 
 function prefillMachine(){
   var el = document.getElementById("machine");
-  if (el && !el.value) el.value = mkLastVal();
+  if (el && !el.value){
+    el.value = mkLastVal();
+    var id = mkLastId(), a = mkList(), tg = document.getElementById("mkNameTag");
+    for (var i = 0; i < a.length; i++) if (a[i].id === id && tg) tg.textContent = (a[i].name && String(a[i].name).trim() !== String(a[i].val)) ? String(a[i].name).trim() : "";
+  }
 }
 
 function render(){
@@ -3429,7 +3440,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.42";
+var CUR_VER = "5.43";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
