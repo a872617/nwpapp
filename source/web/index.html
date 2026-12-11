@@ -1102,7 +1102,15 @@ function setEditHead(on){
 
 function resetForm(clearMachine){
   editingId = null;
-  if (clearMachine){ document.getElementById("machine").value = mkLastVal(); var tg0 = document.getElementById("mkNameTag"); if (tg0) tg0.textContent = mkNameOfVal(mkLastVal()); }
+  var tg0 = document.getElementById("mkNameTag");
+  if (clearMachine){
+    document.getElementById("machine").value = mkLastVal();
+    if (tg0) tg0.textContent = mkNameOfVal(mkLastVal());
+  } else if (!window.__mkSel){
+    /* 手动输入的机台不记忆：提交后清空 */
+    document.getElementById("machine").value = "";
+    if (tg0) tg0.textContent = "";
+  }
   document.getElementById("real").value = "";
   document.getElementById("piece").value = "";
   document.getElementById("eng").value = "";
@@ -3468,7 +3476,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.45";
+var CUR_VER = "5.46";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
