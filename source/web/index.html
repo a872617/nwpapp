@@ -984,7 +984,7 @@ function render(){
     sR += r.real; sP += r.piece; n++;
     dR += r.real; dP += r.piece;
     rowIdx++;
-    html += '<tr><td>' + r.date + '</td><td>' + esc((r.shift || "") + (r.daynight || "")) + '</td><td>' + esc(r.machine) + '</td><td>' + fmt(r.real) + '</td><td>' + fmt(r.piece) + '</td><td><button class="act edit-btn" onclick="editRecord(\'' + r.id + '\')">编辑</button><button class="act del-btn" onclick="del(\'' + r.id + '\')">删除</button></td><td class="note">' + esc(r.remark || "") + '</td></tr>';
+    html += '<tr><td>' + r.date + '</td><td>' + esc((r.shift || "") + (r.daynight || "")) + '</td><td>' + esc(effMachine(r)) + '</td><td>' + fmt(r.real) + '</td><td>' + fmt(r.piece) + '</td><td><button class="act edit-btn" onclick="editRecord(\'' + r.id + '\')">编辑</button><button class="act del-btn" onclick="del(\'' + r.id + '\')">删除</button></td><td class="note">' + esc(r.remark || "") + '</td></tr>';
   });
   flushKey(); flushDay();
   html += '</tbody></table>';
@@ -2672,7 +2672,7 @@ function viewAcc(id){
         + (all ? '<td style="padding:6px 4px;color:' + (x.cur ? "#e8622c" : "#2a4a6b") + '">' + x.acc + '</td>' : '')
         + '<td style="padding:6px 4px;white-space:nowrap">' + (r.date || "") + '</td>'
         + '<td style="padding:6px 4px;text-align:center">' + (r.daynight || "") + (r.shift || "") + '</td>'
-        + '<td style="padding:6px 4px">' + (r.machine || "") + '</td>'
+        + '<td style="padding:6px 4px">' + effMachine(r) + '</td>'
         + '<td style="padding:6px 4px;text-align:center">' + (r.real || 0) + '</td>'
         + '<td style="padding:6px 4px;text-align:center">' + (r.piece || 0) + '</td>'
         + '</tr>';
@@ -3170,7 +3170,7 @@ function renderGroups(){
         +'<div class="grp-sum">实作 <b>'+numFmt(sR)+'</b>　结料批数 <b>'+numFmt(sP)+'</b></div>'
         +'<div class="grp-detail">'
         +rows.map(function(r){
-          return '<div class="mini-row"><span>'+fmtMD(r.date)+'</span><span>'+esc(r.machine)+'</span><span>'+numFmt(r.real)+'</span><span>'+numFmt(r.piece)+'</span><span class="mini-act"><button class="e" onclick="editRecord(\''+r.id+'\')">编辑</button><button class="d" onclick="del(\''+r.id+'\')">删除</button></span>'
+          return '<div class="mini-row"><span>'+fmtMD(r.date)+'</span><span>'+esc(effMachine(r))+'</span><span>'+numFmt(r.real)+'</span><span>'+numFmt(r.piece)+'</span><span class="mini-act"><button class="e" onclick="editRecord(\''+r.id+'\')">编辑</button><button class="d" onclick="del(\''+r.id+'\')">删除</button></span>'
           +(r.remark?'<div class="note">备注：'+esc(r.remark)+'</div>':'')+'</div>';
         }).join('')+'</div></div>';
     });
@@ -3179,7 +3179,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.34";
+var CUR_VER = "5.35";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
