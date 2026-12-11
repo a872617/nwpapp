@@ -57,6 +57,15 @@ textarea{min-height:58px;resize:vertical}
 .grp-sum b{color:var(--main)}
 .grp-detail{margin-top:10px;display:none}
 .grp-item.open .grp-detail{display:block}
+#pagePick{position:fixed;inset:0;background:rgba(10,20,35,.45);display:none;align-items:center;justify-content:center;z-index:9999}
+#pagePick.show{display:flex}
+.pp-card{background:#fff;border-radius:16px;padding:18px;width:82%;max-width:360px;box-shadow:0 14px 40px rgba(9,24,44,.25)}
+.pp-title{font-size:15px;font-weight:700;color:#13325C;margin-bottom:4px}
+.pp-sub{font-size:12px;color:#8a99ab;margin-bottom:12px}
+.pp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:46vh;overflow:auto}
+.pp-grid button{padding:10px 0;border-radius:10px;border:1px solid #D3DEEB;background:#fff;color:#13325C;font-size:13px}
+.pp-grid button.all{grid-column:1 / -1;background:#13325C;color:#fff;border-color:#13325C}
+.pp-cancel{margin-top:10px;width:100%;padding:10px;border-radius:10px;border:none;background:#F2F6FB;color:#5a6b80;font-size:13px}
 .mini-head{display:grid;grid-template-columns:56px 46px 1fr 1fr 86px;gap:6px;font-size:11px;color:#8a99ab;padding:2px 0 6px;border-bottom:1px solid #E3EBF5}
 .mini-head span:last-child{text-align:right}
 .mini-row{display:grid;grid-template-columns:56px 46px 1fr 1fr 86px;gap:6px;font-size:12.5px;padding:6px 0;border-bottom:1px solid #F0F4F9}
@@ -348,6 +357,15 @@ textarea{min-height:58px;resize:vertical}
   <div class="bar">
     <button class="save" onclick="downloadPreview()">保存图片</button>
     <button class="close" onclick="closePreview()">关闭</button>
+  </div>
+</div>
+
+<div id="pagePick" onclick="if(event.target===this)document.getElementById('pagePick').classList.remove('show')">
+  <div class="pp-card">
+    <div class="pp-title">选择要生成的页</div>
+    <div class="pp-sub" id="ppSub"></div>
+    <div class="pp-grid" id="ppGrid"></div>
+    <button class="pp-cancel" onclick="document.getElementById('pagePick').classList.remove('show')">取消</button>
   </div>
 </div>
 
@@ -1091,7 +1109,26 @@ function drawRemark(ctx, text, x, yCenter, maxW, sizes, maxLines, color, lhF){
   for (var i = 0; i < n; i++) ctx.fillText(r.lines[i], x, y0 + i * lh);
 }
 
-function generatePortraitImage(){
+var __pgMode = "land", __pgTotal = 1;
+function askReportPage(mode){
+  var arr = load();
+  if (!arr.length) { alert("没有数据可生成图片"); return; }
+  var rep = buildReport();
+  var total = mode === "port" ? Math.ceil(rep.groups.length * 2 / 4) : Math.ceil(rep.groups.length / PAGE_GROUPS);
+  if (total <= 1) { if (mode === "port") generatePortraitImage(0); else generateImageLand(0); return; }
+  __pgMode = mode; __pgTotal = total;
+  var h = '<button class="all" onclick="doPickPage(0)">全部 ' + total + ' 页</button>';
+  for (var i = 1; i <= total; i++) h += '<button onclick="doPickPage(' + i + ')">第 ' + i + ' 页</button>';
+  document.getElementById("ppGrid").innerHTML = h;
+  document.getElementById("ppSub").textContent = (mode === "port" ? "竖版 A4" : "横版 A4") + " · 共 " + total + " 页";
+  document.getElementById("pagePick").classList.add("show");
+}
+function doPickPage(n){
+  document.getElementById("pagePick").classList.remove("show");
+  if (__pgMode === "port") generatePortraitImage(n); else generateImageLand(n);
+}
+
+function generatePortraitImage(onlyPage){
   try {
     var arr = load();
     if (!arr.length) { alert("没有数据可生成图片"); return; }
@@ -1117,6 +1154,7 @@ function generatePortraitImage(){
     lastCanvases = []; lastImgUrls = [];
 
     pages.forEach(function(pg, pIdx){
+      if (onlyPage && pIdx + 1 !== onlyPage) return;
       var canvas = document.createElement("canvas");
       canvas.width = W * dpr; canvas.height = H * dpr;
       var ctx = canvas.getContext("2d");
@@ -1230,18 +1268,22 @@ function generatePortraitImage(){
     var imgs = "";
     for (var k = 0; k < lastImgUrls.length; k++){
       imgs += '<img src="' + lastImgUrls[k] + '" alt="实绩图片" onclick="openImgViewer(this.src)">';
-      if (lastImgUrls.length > 1) imgs += '<div class="page-tag">第 ' + (k + 1) + ' / ' + lastImgUrls.length + ' 页</div>';
+      if (onlyPage) imgs += '<div class="page-tag">第 ' + onlyPage + ' / ' + __pgTotal + ' 页</div>';
+      else if (lastImgUrls.length > 1) imgs += '<div class="page-tag">第 ' + (k + 1) + ' / ' + lastImgUrls.length + ' 页</div>';
     }
     list.innerHTML = imgs;
     document.getElementById("previewModal").classList.add("show");
-    toast(lastImgUrls.length > 1 ? "已生成 " + lastImgUrls.length + " 页（竖版 A4），长按图片也可保存" : "图片已生成，长按图片也可保存");
+    toast(onlyPage ? ("已生成第 " + onlyPage + " / " + __pgTotal + " 页（竖版 A4），长按图片也可保存")
+      : (lastImgUrls.length > 1 ? "已生成 " + lastImgUrls.length + " 页（竖版 A4），长按图片也可保存" : "图片已生成，长按图片也可保存"));
   } catch (e) {
     alert("生成失败：" + e.message);
   }
 }
 
 function generateImage(){
-  if (REP_MODE === "port") { generatePortraitImage(); return; }
+  askReportPage(REP_MODE === "port" ? "port" : "land");
+}
+function generateImageLand(onlyPage){
   try {
     var arr = load();
     if (!arr.length) { alert("没有数据可生成图片"); return; }
@@ -1274,6 +1316,7 @@ function generateImage(){
     lastCanvases = []; lastImgUrls = [];
 
     pages.forEach(function(pg, pIdx){
+      if (onlyPage && pIdx + 1 !== onlyPage) return;
       var canvas = document.createElement("canvas");
       canvas.width = W * dpr; canvas.height = H * dpr;
       var ctx = canvas.getContext("2d");
@@ -1427,11 +1470,13 @@ box(bx, top, COL_W, GRP_H, grid);
     var imgs = "";
     for (var k = 0; k < lastImgUrls.length; k++){
       imgs += '<img src="' + lastImgUrls[k] + '" alt="实绩图片" onclick="openImgViewer(this.src)">';
-      if (lastImgUrls.length > 1) imgs += '<div class="page-tag">第 ' + (k + 1) + ' / ' + lastImgUrls.length + ' 页</div>';
+      if (onlyPage) imgs += '<div class="page-tag">第 ' + onlyPage + ' / ' + __pgTotal + ' 页</div>';
+      else if (lastImgUrls.length > 1) imgs += '<div class="page-tag">第 ' + (k + 1) + ' / ' + lastImgUrls.length + ' 页</div>';
     }
     list.innerHTML = imgs;
     document.getElementById("previewModal").classList.add("show");
-    toast(lastImgUrls.length > 1 ? "已生成 " + lastImgUrls.length + " 页，长按图片也可保存" : "图片已生成，长按图片也可保存");
+    toast(onlyPage ? ("已生成第 " + onlyPage + " / " + __pgTotal + " 页，长按图片也可保存")
+      : (lastImgUrls.length > 1 ? "已生成 " + lastImgUrls.length + " 页，长按图片也可保存" : "图片已生成，长按图片也可保存"));
   } catch (e) {
     alert("生成失败：" + e.message);
   }
@@ -3182,7 +3227,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.36";
+var CUR_VER = "5.37";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
