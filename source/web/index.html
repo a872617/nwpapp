@@ -2735,6 +2735,19 @@ function purgeTrash(){
   if (keep.length !== t.length) saveTrash(keep);
   return keep;
 }
+function clearAll(){
+  var arr = load();
+  if (!arr.length){ toast("当前没有记录"); return; }
+  if (!confirm("清空全部记录？共 " + arr.length + " 条。\n记录会先移入回收箱（保留 30 天），需要时可在回收箱恢复。")) return;
+  trashPut(arr);
+  save([]);
+  resetForm(true);
+  try { render(); } catch(e){}
+  try { renderGroups(); } catch(e){}
+  try { updateTrashBar(); } catch(e){}
+  toast("已清空 " + arr.length + " 条，可在回收箱恢复");
+}
+
 function trashPut(recs){
   if (!recs || !recs.length) return;
   var t = loadTrash(), now = Date.now();
@@ -3476,7 +3489,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.46";
+var CUR_VER = "5.47";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
