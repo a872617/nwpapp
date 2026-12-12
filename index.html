@@ -45,6 +45,20 @@ main.content{padding:10px 14px}
 #ocrModal .oc-card{background:#fff;border-radius:14px;max-width:480px;margin:24px auto;padding:14px}
 #ocrModal h3{font-size:16px;color:#12233d;margin:0 0 8px}
 #ocrModal .oc-img{max-height:180px;border-radius:10px;border:1px solid #E3EBF5;display:block;margin:0 auto 10px;object-fit:contain}
+#ocEditor{display:flex;justify-content:center;margin-bottom:8px;min-height:60px}
+#ocWrap{position:relative;line-height:0;border-radius:8px;overflow:hidden;background:#f4f7fb}
+#ocCanvas{display:block;border-radius:8px}
+#ocRect{position:absolute;border:2px solid #F97316;box-sizing:border-box;box-shadow:0 0 0 9999px rgba(0,0,0,.28);cursor:move;touch-action:none}
+#ocRect .h{position:absolute;width:16px;height:16px;background:#F97316;border:2px solid #fff;border-radius:50%;box-sizing:border-box}
+#ocRect .tl{left:-9px;top:-9px;cursor:nwse-resize}#ocRect .tr{right:-9px;top:-9px;cursor:nesw-resize}
+#ocRect .bl{left:-9px;bottom:-9px;cursor:nesw-resize}#ocRect .br{right:-9px;bottom:-9px;cursor:nwse-resize}
+.oc-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.oc-tools button{flex:1;min-width:64px;padding:9px 6px;border:1px solid #D9E3F0;background:#F4F8FD;color:#13325C;border-radius:9px;font-size:13px;font-weight:600}
+.oc-tools .oc-run{background:#13325C;color:#fff;border-color:#13325C;flex:1.4}
+#ocrPickModal{position:fixed;inset:0;background:rgba(10,20,35,.55);display:none;z-index:330;padding:16px}
+#ocrPickModal .pc{background:#fff;border-radius:14px;max-width:420px;margin:80px auto;padding:14px}
+#ocrPickModal button{width:100%;padding:13px;margin-top:8px;border-radius:10px;border:1px solid #D9E3F0;background:#F7FAFE;color:#13325C;font-size:14.5px;font-weight:600}
+#ocrPickModal .pc-h{font-size:15px;font-weight:700;color:#12233d;margin-bottom:4px}
 #ocrModal .oc-st{font-size:12.5px;color:#5a6b80;margin-bottom:8px;min-height:18px}
 #ocrModal textarea{min-height:110px;font-size:13px;line-height:1.5}
 #ocrModal .oc-row{display:flex;gap:8px;margin-top:10px}
@@ -378,6 +392,7 @@ textarea{min-height:44px;resize:vertical}
 
 <input id="importFile" type="file" accept=".json,application/json" style="display:none" onchange="importDataFile(this)">
 <input id="ocrFile" type="file" accept="image/*" style="display:none" onchange="ocrStart(this)">
+<input id="ocrCam" type="file" accept="image/*" capture="environment" style="display:none" onchange="ocrStart(this)">
 
 <div id="trashModal">
   <div class="tm-box">
@@ -978,18 +993,153 @@ function askRemarkOver(len){
   };
 }
 
-/* ===== 识图填表（Tesseract 中文识别） ===== */
-var _ocrFile = null, _ocrBusy = false;
+/* ===== 识图填表：选图 → 旋转/截取 → 识别 ===== */
+var _ocrImg = null, _ocrRot = 0, _ocrSrc = null, _ocrRect = { x: 8, y: 8, w: 84, h: 84 };
 function ocrPick(){
   if (!guardDefaultAcc()) return;
-  var el = document.getElementById("ocrFile");
+  var m = document.getElementById("ocrPickModal");
+  if (m){ m.style.display = "block"; return; }
+  var el = document.getElementById("ocrFile"); if (el){ el.value = ""; el.click(); }
+}
+function ocrPickClose(){ var m = document.getElementById("ocrPickModal"); if (m) m.style.display = "none"; }
+function ocrChoose(src){
+  ocrPickClose();
+  var el = document.getElementById(src);
   if (el){ el.value = ""; el.click(); }
 }
 function ocrClose(){
   var m = document.getElementById("ocrModal"); if (m) m.style.display = "none";
-  try { var t = document.getElementById("ocrText"); if (t) t.value = ""; } catch(e){}
+  var t = document.getElementById("ocrText"); if (t) t.value = "";
 }
 function ocrStatus(t){ var e = document.getElementById("ocrStatus"); if (e) e.textContent = t; }
+function ocrStart(input){
+  var f = input.files && input.files[0];
+  if (!f) return;
+  ocrPickClose();
+  if (!guardDefaultAcc()) return;
+  _ocrRot = 0;
+  _ocrRect = { x: 8, y: 8, w: 84, h: 84 };
+  var img = new Image();
+  img.onload = function(){
+    _ocrImg = img;
+    document.getElementById("ocrModal").style.display = "block";
+    document.getElementById("ocrText").value = "";
+    ocrStatus("拖动方框选中要识别的区域，可左右旋转，然后点“开始识别”");
+    ocrDrawEditor();
+  };
+  img.onerror = function(){ toast("图片打不开，换一张试试"); };
+  img.src = URL.createObjectURL(f);
+}
+/* ---------- 编辑器 ---------- */
+function ocrBake(){
+  /* 把当前旋转角烘焙成一张图，返回 {w,h,draw(ctx)} */
+  var img = _ocrImg, deg = _ocrRot;
+  var rad = deg * Math.PI / 180;
+  var sw = img.width, sh = img.height;
+  var w = (deg % 180 === 0) ? sw : sh, h = (deg % 180 === 0) ? sh : sw;
+  var cv = document.createElement("canvas");
+  cv.width = w; cv.height = h;
+  var c = cv.getContext("2d");
+  c.save(); c.translate(w / 2, h / 2); c.rotate(rad); c.drawImage(img, -sw / 2, -sh / 2); c.restore();
+  _ocrSrc = cv;
+  return cv;
+}
+function ocrDrawEditor(){
+  var cv = ocrBake();
+  var host = document.getElementById("ocEditor");
+  var maxW = host.clientWidth || 320, maxH = Math.min(window.innerHeight * 0.42, 420);
+  var k = Math.min(maxW / cv.width, maxH / cv.height);
+  var ew = Math.round(cv.width * k), eh = Math.round(cv.height * k);
+  var disp = document.getElementById("ocCanvas");
+  disp.width = ew; disp.height = eh; disp.style.width = ew + "px"; disp.style.height = eh + "px";
+  disp.getContext("2d").drawImage(cv, 0, 0, ew, eh);
+  var r = document.getElementById("ocRect");
+  var wrap = document.getElementById("ocWrap");
+  wrap.style.width = ew + "px"; wrap.style.height = eh + "px";
+  ocrPaintRect();
+  try { window.__ocrBindDrag && window.__ocrBindDrag(); } catch(e){}
+}
+function ocrPaintRect(){
+  var r = document.getElementById("ocRect");
+  if (!r) return;
+  r.style.left = _ocrRect.x + "%"; r.style.top = _ocrRect.y + "%";
+  r.style.width = _ocrRect.w + "%"; r.style.height = _ocrRect.h + "%";
+}
+function ocrResetRect(){ _ocrRect = { x: 2, y: 2, w: 96, h: 96 }; ocrPaintRect(); }
+function ocrRotate(d){
+  if (!_ocrImg) return;
+  _ocrRot = (_ocrRot + d + 360) % 360;
+  _ocrRect = { x: 8, y: 8, w: 84, h: 84 };
+  ocrDrawEditor();
+}
+/* 拖拽方框与四角 */
+(function(){
+  var drag = null;
+  function pos(e){
+    var wrap = document.getElementById("ocWrap");
+    var b = wrap.getBoundingClientRect();
+    var t = (e.touches && e.touches[0]) || e;
+    return { x: Math.max(0, Math.min(b.width, t.clientX - b.left)), y: Math.max(0, Math.min(b.height, t.clientY - b.top)), w: b.width, h: b.height };
+  }
+  function down(e){
+    var el = e.currentTarget;
+    var mode = el.getAttribute("data-mode") || "move";
+    var p = pos(e);
+    drag = { mode: mode, sx: p.x, sy: p.y, r: { x: _ocrRect.x, y: _ocrRect.y, w: _ocrRect.w, h: _ocrRect.h }, w: p.w, h: p.h };
+    e.preventDefault();
+  }
+  function move(e){
+    if (!drag) return;
+    var p = pos(e);
+    var dx = (p.x - drag.sx) / drag.w * 100, dy = (p.y - drag.sy) / drag.h * 100;
+    var r = { x: drag.r.x, y: drag.r.y, w: drag.r.w, h: drag.r.h };
+    if (drag.mode === "move"){
+      r.x = Math.min(100 - r.w, Math.max(0, r.x + dx));
+      r.y = Math.min(100 - r.h, Math.max(0, r.y + dy));
+    } else {
+      if (drag.mode.indexOf("w") >= 0){ var nx = Math.max(0, Math.min(r.x + r.w - 6, r.x + dx)); r.w = r.w + (r.x - nx); r.x = nx; }
+      if (drag.mode.indexOf("e") >= 0){ r.w = Math.max(6, Math.min(100 - r.x, r.w + dx)); }
+      if (drag.mode.indexOf("n") >= 0){ var ny = Math.max(0, Math.min(r.y + r.h - 6, r.y + dy)); r.h = r.h + (r.y - ny); r.y = ny; }
+      if (drag.mode.indexOf("s") >= 0){ r.h = Math.max(6, Math.min(100 - r.y, r.h + dy)); }
+    }
+    _ocrRect = r; ocrPaintRect();
+    e.preventDefault();
+  }
+  function up(){ drag = null; }
+  window.__ocrBindDrag = function(){
+    var rect = document.getElementById("ocRect");
+    if (!rect || rect.__bound) return;
+    rect.__bound = true;
+    rect.addEventListener("mousedown", down); rect.addEventListener("touchstart", down, { passive: false });
+    window.addEventListener("mousemove", move); window.addEventListener("touchmove", move, { passive: false });
+    window.addEventListener("mouseup", up); window.addEventListener("touchend", up);
+  };
+})();
+/* ---------- 处理 + 识别 ---------- */
+function ocrPrepare(bin){
+  var cv = ocrBake();
+  var sx = Math.round(cv.width * _ocrRect.x / 100), sy = Math.round(cv.height * _ocrRect.y / 100);
+  var sw = Math.max(20, Math.round(cv.width * _ocrRect.w / 100)), sh = Math.max(20, Math.round(cv.height * _ocrRect.h / 100));
+  var target = Math.min(1800, Math.max(900, sw));
+  var k = target / sw;
+  var ow = Math.round(sw * k), oh = Math.round(sh * k);
+  var out = document.createElement("canvas"); out.width = ow; out.height = oh;
+  var c = out.getContext("2d");
+  c.drawImage(cv, sx, sy, sw, sh, 0, 0, ow, oh);
+  /* 本地引擎才做灰度+对比；云端用原图效果更好 */
+  if (bin) try {
+    var d = c.getImageData(0, 0, ow, oh), a = d.data, mn = 255, mx = 0, i, v;
+    for (i = 0; i < a.length; i += 4){ v = (a[i] * 0.299 + a[i + 1] * 0.587 + a[i + 2] * 0.114) | 0; if (v < mn) mn = v; if (v > mx) mx = v; }
+    var rng = Math.max(1, mx - mn);
+    for (i = 0; i < a.length; i += 4){
+      v = (a[i] * 0.299 + a[i + 1] * 0.587 + a[i + 2] * 0.114) | 0;
+      v = Math.round((v - mn) / rng * 255); v = v < 150 ? v : 255;
+      a[i] = a[i + 1] = a[i + 2] = v;
+    }
+    c.putImageData(d, 0, 0);
+  } catch(e){}
+  return out;
+}
 function loadTesseract(cb, err){
   if (window.Tesseract) return cb();
   var s = document.createElement("script");
@@ -998,19 +1148,43 @@ function loadTesseract(cb, err){
   s.onerror = function(){ err(new Error("识别引擎加载失败")); };
   document.head.appendChild(s);
 }
-function ocrStart(input){
-  var f = input.files && input.files[0];
-  if (!f) return;
-  if (!guardDefaultAcc()) return;
-  _ocrFile = f;
-  var url = URL.createObjectURL(f);
-  document.getElementById("ocrImg").src = url;
-  document.getElementById("ocrText").value = "";
-  document.getElementById("ocrModal").style.display = "block";
-  ocrStatus("正在加载识别引擎（首次约需十几秒）…");
-  var all = (localStorage.getItem("nwp_ocr_ran") || "") === "1";
+function ocrStatus(t){ var el = document.getElementById("ocrStatus"); if (el) el.textContent = t; }
+function ocrFinish(txt){
+  document.getElementById("ocrText").value = txt;
+  var p = parseOcrRow(txt);
+  ocrStatus(p.summary || "识别完成，可手动修正文字后点“填入表单”");
+}
+var OCR_KEYS = ["K81764750988957", "5aef67b6e488957", "K81435799488957", "helloworld"];
+function ocrCloud(key, dataUrl, ok, fail){
+  var body = new URLSearchParams();
+  body.append("apikey", key);
+  body.append("language", "chs");
+  body.append("OCREngine", "2");
+  body.append("scale", "true");
+  body.append("detectOrientation", "true");
+  body.append("isOverlayRequired", "false");
+  body.append("base64Image", dataUrl);
+  var done = false;
+  var tm = setTimeout(function(){ if (!done){ done = true; fail(new Error("网络超时")); } }, 30000);
+  fetch("https://api.ocr.space/parse/image", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+    body: body.toString()
+  }).then(function(r){ return r.json(); }).then(function(j){
+    if (done) return; done = true; clearTimeout(tm);
+    if (j && j.IsErroredOnProcessing){
+      var msg = String((j.ErrorMessage && j.ErrorMessage[0]) || j.ErrorMessage || "");
+      return fail(new Error(msg || "服务返回错误"));
+    }
+    var txt = "";
+    try { txt = (j.ParsedResults || []).map(function(x){ return x.ParsedText || ""; }).join("\n").trim(); } catch(e){}
+    if (!txt) return fail(new Error("没有文字"));
+    ok(txt);
+  }).catch(function(e){ if (done) return; done = true; clearTimeout(tm); fail(e); });
+}
+function ocrRunLocal(cv){
+  ocrStatus("本地引擎识别中（首次约十几秒）…");
   loadTesseract(function(){
-    ocrStatus(all ? "正在识别…" : "正在下载中文语言包（首次约 2MB）…");
     var worker = null;
     Tesseract.createWorker("chi_sim+eng", 1, {
       logger: function(m){
@@ -1021,58 +1195,108 @@ function ocrStart(input){
         ocrStatus(map[m.status] || m.status);
       }
     }).then(function(w){
-      worker = w;
-      ocrStatus("识别中…");
-      return w.recognize(f);
+      worker = w; ocrStatus("识别中…");
+      return w.recognize(cv.toDataURL("image/png"));
     }).then(function(res){
-      var txt = (res && res.data && res.data.text) || "";
-      document.getElementById("ocrText").value = txt.trim();
+      var txt = ((res && res.data && res.data.text) || "").trim();
       try { localStorage.setItem("nwp_ocr_ran", "1"); } catch(e){}
-      var p = parseOcrRow(txt);
-      ocrStatus(p.summary || "识别完成，可手动修正文字后点“填入表单”");
       if (worker) worker.terminate();
+      if (!txt){ ocrStatus("没认出文字，换个角度或缩小选区再试"); return; }
+      ocrFinish(txt);
     }).catch(function(e){
       ocrStatus("识别失败：" + (e && e.message ? e.message : e));
       if (worker) worker.terminate();
     });
-  }, function(e){ ocrStatus("识别引擎加载失败，请检查网络后重试"); });
+  }, function(){ ocrStatus("识别引擎加载失败，请检查网络后重试"); });
+}
+function ocrRun(){
+  if (!_ocrImg){ toast("先选一张图片"); return; }
+  var cv = ocrPrepare(false);
+  var dataUrl = "";
+  try { dataUrl = cv.toDataURL("image/jpeg", 0.94); } catch(e){}
+  if (!dataUrl){ ocrRunLocal(ocrPrepare(true)); return; }
+  var keys = OCR_KEYS.slice();
+  try { var mine = localStorage.getItem("nwp_ocr_key"); if (mine) keys.unshift(mine); } catch(e){}
+  var i = 0;
+  function next(){
+    if (i >= keys.length){ ocrRunLocal(ocrPrepare(true)); return; }
+    var k = keys[i++];
+    ocrStatus("正在识别…");
+    ocrCloud(k, dataUrl, function(txt){
+      try { localStorage.setItem("nwp_ocr_ran", "1"); } catch(e){}
+      ocrFinish(txt);
+    }, function(){ next(); });
+  }
+  next();
 }
 function ocrNum(t){
-  var m = String(t || "").replace(/[,，]/g, "").match(/-?\d+(?:\.\d+)?/g);
+  var m = String(t || "").replace(/[,，]/g, "").match(/\d+(?:\.\d+)?/g);
   return m ? m.map(Number) : [];
 }
-/* 从识别文本里挑一行“最像数据行”的，抽出日期/班别/班次/机台/实作/结料 */
 function parseOcrRow(text){
   var out = { summary: "" };
-  var lines = String(text || "").split(/\n+/).map(function(x){ return x.trim(); }).filter(function(x){ return x.length > 2; });
-  var best = null, bestScore = -1;
-  lines.forEach(function(ln){
-    var nums = ocrNum(ln);
-    var big = nums.filter(function(n){ return n >= 100; }).length;
-    var score = nums.length + big * 2 + (/[白夜]/.test(ln) ? 2 : 0) + (/\d\s*[.\/\-月]\s*\d/.test(ln) ? 1 : 0);
-    if (score > bestScore){ bestScore = score; best = ln; }
-  });
-  if (!best) return out;
-  var work = best;
-  var d = work.match(/(\d{1,2})\s*[.\/\-月]\s*(\d{1,2})/);
-  if (d){
-    var mo = parseInt(d[1], 10), dy = parseInt(d[2], 10);
-    if (mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31){
-      var y = new Date().getFullYear();
-      out.date = y + "-" + ("0" + mo).slice(-2) + "-" + ("0" + dy).slice(-2);
-      work = work.replace(d[0], " ");
-    }
+  var all = String(text || "").replace(/[：:]/g, " ");
+  if (!all.trim()) return out;
+  var d4 = all.match(/(20\d{2})\s*[.\/\-年,，、]?\s*(\d{1,2})\s*[.\/\-月,，、]?\s*(\d{1,2})(?!\d)/);
+  if (d4 && parseInt(d4[2], 10) >= 1 && parseInt(d4[2], 10) <= 12 && parseInt(d4[3], 10) >= 1 && parseInt(d4[3], 10) <= 31){
+    out.date = d4[1] + "-" + ("0" + parseInt(d4[2], 10)).slice(-2) + "-" + ("0" + parseInt(d4[3], 10)).slice(-2);
   }
-  if (/夜/.test(best)) out.daynight = "夜班";
-  else if (/白/.test(best)) out.daynight = "白班";
-  var sh = best.match(/([A-Da-d])\s*班/) || best.match(/(?:^|[\s（(])([A-Da-d])(?![0-9.])/);
+  if (/夜/.test(all)) out.daynight = "夜班";
+  else if (/白/.test(all)) out.daynight = "白班";
+  var sh = all.match(/([A-Da-d])\s*班/);
   if (sh) out.shift = sh[1].toUpperCase();
-  var nums = ocrNum(work);
-  var smalls = nums.filter(function(n){ return n > 0 && n < 100; });
-  var bigs = nums.filter(function(n){ return n >= 100; }).sort(function(a, b){ return b - a; });
-  if (smalls.length) out.machine = String(smalls[0]);
-  if (bigs.length) out.real = bigs[0];
-  if (smalls.length) out.piece = smalls[smalls.length - 1];
+  var ym = out.date ? parseInt(out.date.slice(0, 4), 10) : -1;
+  var mm = out.date ? parseInt(out.date.slice(5, 7), 10) : -1;
+  var dd = out.date ? parseInt(out.date.slice(8, 10), 10) : -1;
+  var raw = all.split(/\n+/).map(function(x){ return x.trim(); }).filter(function(x){ return x.length > 0; });
+  /* 标签与数字被拆到两行时按顺序配对合并 */
+  var merged = raw.slice(), numIdx = [], usedN = {};
+  for (var mi = 0; mi < raw.length; mi++){ if (/^\s*\d+(?:[.,]\d+)?\s*$/.test(raw[mi])) numIdx.push(mi); }
+  for (var li = 0; li < raw.length; li++){
+    if (/\d/.test(raw[li]) || raw[li].length > 5) continue;
+    var cand = -1;
+    for (var ni = 0; ni < numIdx.length; ni++){ if (numIdx[ni] > li && !usedN[numIdx[ni]]){ cand = numIdx[ni]; break; } }
+    if (cand >= 0){ usedN[cand] = 1; merged[li] = raw[li] + " " + raw[cand]; merged[cand] = ""; }
+  }
+  var lines = merged.filter(function(x){ return x && x.trim().length > 0; });
+  var used = {};
+  function numsOf(ln){
+    var n = ocrNum(ln);
+    if (out.date) n = n.filter(function(v){ return !(v === ym || v === mm || v === dd); });
+    return n;
+  }
+  lines.forEach(function(ln, i){
+    var nums = numsOf(ln);
+    if (!nums.length) return;
+    if (out.real == null && /实作|突作|实行|实操|实\s*作|产\s*量|实数|实现/.test(ln)){
+      var big = nums.reduce(function(x, y){ return y > x ? y : x; }, 0);
+      if (big >= 10){ out.real = big; used[i] = 1; return; }
+    }
+    if (out.piece == null && /结料|纺料|结枓|料|批/.test(ln)){
+      out.piece = nums[0]; used[i] = 1; return;
+    }
+    if (out.machine == null && /机台|机枱|机杮|机生|松生|松|台|机/.test(ln)){
+      out.machine = String(nums[0]); used[i] = 1; return;
+    }
+  });
+  if (out.real == null || out.machine == null || out.piece == null){
+    var pool = [];
+    lines.forEach(function(ln, i){ if (!used[i]){ var n = numsOf(ln); if (n.length) pool = pool.concat(n); } });
+    if (out.real == null && pool.length){
+      var mx = Math.max.apply(null, pool);
+      if (mx >= 100){ out.real = mx; pool = pool.filter(function(n){ return n !== mx; }); }
+    }
+    if (out.machine == null && pool.length){
+      var dec = pool.filter(function(n){ return n % 1 !== 0; });
+      if (dec.length){
+        out.machine = String(dec[0]);
+        pool = pool.filter(function(n){ return String(n) !== out.machine; });
+      } else {
+        out.machine = String(pool.shift());
+      }
+    }
+    if (out.piece == null && pool.length){ out.piece = pool[0]; }
+  }
   var parts = [];
   if (out.date) parts.push("日期 " + out.date.slice(5));
   if (out.daynight) parts.push(out.daynight);
@@ -1080,7 +1304,7 @@ function parseOcrRow(text){
   if (out.machine) parts.push("机台 " + out.machine);
   if (out.real != null) parts.push("实作 " + out.real);
   if (out.piece != null) parts.push("结料 " + out.piece);
-  out.summary = parts.length ? ("识别到：" + parts.join(" ｜ ") + "，核对无误点“填入表单”") : "没认出关键数据，可手动改文字后重试";
+  out.summary = parts.length ? ("识别到：" + parts.join(" ｜ ") + "，核对无误点“填入表单”") : "没认出关键数据，可在上面手动改文字后再点“填入表单”";
   return out;
 }
 function ocrApply(){
@@ -4203,7 +4427,7 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.67";
+var CUR_VER = "5.68";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
@@ -4388,10 +4612,28 @@ function doUpdate(){
 </script>
 <script src="bridge.js"></script>
 
+<div id="ocrPickModal">
+  <div class="pc">
+    <div class="pc-h">选择图片来源</div>
+    <button onclick="ocrChoose('ocrCam')">拍照</button>
+    <button onclick="ocrChoose('ocrFile')">从相册选择</button>
+    <button style="background:#fff;color:#5a6b80" onclick="ocrPickClose()">取消</button>
+  </div>
+</div>
+
 <div id="ocrModal">
   <div class="oc-card">
     <h3>识图填表</h3>
-    <img id="ocrImg" class="oc-img" alt="">
+    <div id="ocEditor"><div id="ocWrap">
+      <canvas id="ocCanvas"></canvas>
+      <div id="ocRect"><span class="h tl" data-mode="nw"></span><span class="h tr" data-mode="ne"></span><span class="h bl" data-mode="sw"></span><span class="h br" data-mode="se"></span></div>
+    </div></div>
+    <div class="oc-tools">
+      <button onclick="ocrRotate(-90)">⟲ 左转</button>
+      <button onclick="ocrRotate(90)">⟳ 右转</button>
+      <button onclick="ocrResetRect()">全选</button>
+      <button class="oc-run" onclick="ocrRun()">开始识别</button>
+    </div>
     <div id="ocrStatus" class="oc-st">准备中…</div>
     <textarea id="ocrText" placeholder="识别出的文字会显示在这里，可手动修正后再填入"></textarea>
     <div class="oc-row">
