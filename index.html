@@ -1229,6 +1229,19 @@ function ocrStatus(t){ var e = document.getElementById("ocrStatus"); if (e) e.te
 function ocrStart(input){
   var f = input.files && input.files[0];
   if (!f) return;
+  ocrTakeSrc(URL.createObjectURL(f));
+}
+/* APP 内「拍照」：走原生相机，拍完由 ocrOnCamera 回传 dataURL；网页版仍用 capture 输入框 */
+function ocrTap(){
+  var a = window.Android;
+  if (a && typeof a.shootPhoto === "function"){
+    try { a.shootPhoto(); return; } catch(e){}
+  }
+  ocrChoose("ocrCam");
+}
+window.ocrOnCamera = function(u){ ocrTakeSrc(u); };
+window.ocrOnCameraFail = function(m){ toast("拍照失败" + (m ? "：" + m : "")); };
+function ocrTakeSrc(src){
   ocrPickClose();
   if (!guardDefaultAcc()) return;
   _ocrRot = 0;
@@ -1246,7 +1259,7 @@ function ocrStart(input){
     if (ab) ab.textContent = (_ocrTarget === "calc") ? "填入计算页" : "填入表单";
   };
   img.onerror = function(){ toast("图片打不开，换一张试试"); };
-  img.src = URL.createObjectURL(f);
+  img.src = src;
 }
 /* ---------- 编辑器 ---------- */
 function ocrBake(){
@@ -5280,8 +5293,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.07";
-var BUILD_TS = 1797070932558;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.08";
+var BUILD_TS = 1797071224079;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
@@ -5478,7 +5491,7 @@ try {
 <div id="ocrPickModal">
   <div class="pc">
     <div class="pc-h">选择图片来源</div>
-    <button onclick="ocrChoose('ocrCam')">拍照</button>
+    <button onclick="ocrTap()">拍照</button>
     <button onclick="ocrChoose('ocrFile')">从相册选择</button>
     <button style="background:#fff;color:#5a6b80" onclick="ocrPickClose()">取消</button>
   </div>
