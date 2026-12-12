@@ -420,9 +420,15 @@ table.vtab td:first-child{padding-left:6px;text-align:left;font-size:11px;font-v
 
     <section id="panel-history">
       <div class="hist-bar"><span id="histCount">共 0 条记录</span><button onclick="openTrash()">回收箱 <b id="trashCount">0</b></button></div>
-      <div class="vcard">
-        <div class="vcard-head"><span class="vt">数值记录<span class="sec" id="calcHistRange"></span></span><span id="calcHistN">0 天</span></div>
-        <div id="calcHistWrap"><div class="empty">暂无记录，请到「计算」页填写</div></div>
+      <div class="group-card" style="margin-bottom:10px">
+        <div class="grp-item" id="calcHistItem">
+          <div class="grp-top" onclick="this.parentNode.classList.toggle('open')">
+            <div class="grp-name">数值记录<span class="sec" id="calcHistRange"></span></div>
+            <span class="grp-range" id="calcHistN">0 天</span>
+          </div>
+          <div class="grp-sum" id="calcHistSum"></div>
+          <div class="grp-detail"><div id="calcHistWrap"><div class="empty">暂无记录，请到「计算」页填写</div></div></div>
+        </div>
       </div>
       <div class="group-card" id="historyWrap"><div class="empty">暂无记录</div></div>
       <div class="wrap" id="ledgerBody" style="display:none"><div id="tableWrap"></div></div>
@@ -4627,10 +4633,10 @@ function calcDatesInRange(){
   });
 }
 var CALC_ITEMS = [
-  { k: "soak",  cn: "预热等待",   en: "Parts are soaking" },
-  { k: "sb",    cn: "待机",       en: "Standby" },
-  { k: "alarm", cn: "报警恢复",   en: "Alarm recovery" },
-  { k: "out",   cn: "满料/需托盘", en: "Output full / Tray needed" }
+  { k: "soak",  cn: "预热等待",   sn: "预热", en: "Parts are soaking" },
+  { k: "sb",    cn: "待机",       sn: "待机", en: "Standby" },
+  { k: "alarm", cn: "报警恢复",   sn: "报警", en: "Alarm recovery" },
+  { k: "out",   cn: "满料/需托盘", sn: "满料", en: "Output full / Tray needed" }
 ];
 function calcStoreAll(){
   try { var o = JSON.parse(localStorage.getItem(K(CALC_KEY_BASE)) || "{}"); return (o && typeof o === "object") ? o : {}; }
@@ -4809,7 +4815,18 @@ function renderCalcHist(){
   var rng = document.getElementById('calcHistRange');
   if (nit) nit.textContent = ds.length + ' 天';
   if (rng) rng.textContent = ds.length ? (fmtMD(ds[ds.length-1]) + '–' + fmtMD(ds[0])) : '';
-  if (!ds.length) { wrap.innerHTML = '<div class="empty">暂无记录，请到「计算」页填写</div>'; return; }
+  var sumEl = document.getElementById('calcHistSum');
+  if (!ds.length) {
+    wrap.innerHTML = '<div class="empty">暂无记录，请到「计算」页填写</div>';
+    if (sumEl) sumEl.innerHTML = '';
+    return;
+  }
+  if (sumEl) {
+    var d0 = ds[0], r0 = all[d0] || {}, b0 = calcBaseOfDate(d0), base0 = b0 === null ? 100 : b0.v;
+    sumEl.innerHTML = '最近 ' + esc(fmtMD(d0)) + '　' + CALC_ITEMS.map(function(it){
+      return it.sn + ' <b>' + (calcPct(r0[it.k], base0) || '—') + '</b>';
+    }).join('　');
+  }
   var head = '<div class="vmini-head"><span>日期</span>' + CALC_ITEMS.map(function(it){
     return '<span>' + it.cn + '<i>' + it.en + '</i></span>';
   }).join('') + '</div>';
@@ -4929,8 +4946,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.86";
-var BUILD_TS = 1797064408147;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "5.87";
+var BUILD_TS = 1797064809540;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
