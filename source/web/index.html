@@ -271,6 +271,10 @@ textarea{min-height:58px;resize:vertical}
     <button class="ab-avatar" id="accAvBtn" onclick="openAcc()" title="账户">默</button>
   </header>
 
+  <div id="webSyncBar" onclick="webTokenPrompt()" style="display:none;background:#FFF3E6;border-bottom:1px solid #F6D7B4;color:#B4560F;font-size:12.5px;padding:9px 14px;cursor:pointer">
+    网页版云同步未设置 → 点这里粘贴同步口令（只需一次）
+  </div>
+
   <div class="actions">
     <button class="act-pill" onclick="switchTab('input')">新增</button>
     <button class="act-pill" onclick="document.getElementById('importFile').click()">导入</button>
@@ -292,9 +296,9 @@ textarea{min-height:58px;resize:vertical}
           <label>实作（颗）<input id="real" type="number" inputmode="decimal"></label>
           <label>结料批数<input id="piece" type="number" inputmode="decimal"></label>
           <label>工程师借用 ENG（%）<input id="eng" type="number" inputmode="decimal" placeholder="0"></label>
-          <label>停机时间（%）<input id="standby" type="number" inputmode="decimal" placeholder="0"></label>
+          <label>停机时间 NOT（%）<input id="standby" type="number" inputmode="decimal" placeholder="0"></label>
         </div>
-        <div class="fc-tip">机台数 =（100 − 工程师借用 − 停机时间）÷ 100 × 实际机台；工程师借用与停机时间都不填时，机台列直接显示录入的机台值。</div>
+        <div class="fc-tip">机台数 =（100 − 工程师借用 − 停机时间 NOT）÷ 100 × 实际机台；工程师借用与停机时间 NOT 都不填时，机台列直接显示录入的机台值。</div>
         <label class="wide">备注<textarea id="remark" rows="2" oninput="updRemarkCount()" placeholder="选填，例如：换料 / 停机 30 分钟"></textarea><span class="rc-row"><span class="rc-hint">超出 35 字会自动缩小字号</span><span id="remarkCount" class="rc-tip">0 / 35 字</span></span></label>
         <div class="fc-foot">
           <button class="btn-cancel" id="cancelBtn" style="display:none" onclick="cancelEdit()">退出编辑</button>
@@ -557,6 +561,13 @@ function accMergeIndex(json){
     }
     if (l.length && !curAcc()) localStorage.setItem(CUR_ACC, l[0].id);
     _idxSynced = true;
+    /* 网页版首次同步：本地还空着就弹账户列表让用户挑云端账户 */
+    try {
+      if (window.__WEB_MODE && !localStorage.getItem("nwp_web_picked") && l.length > 1 && !load().length){
+        localStorage.setItem("nwp_web_picked", "1");
+        setTimeout(function(){ try { toast("已同步到云端账户，请选一个进入"); openAcc(); } catch(e){} }, 500);
+      }
+    } catch(e){}
     if (_idxWantPush){ _idxWantPush = false; accPushIndex(); }
   } catch(e){}
 }
@@ -3984,8 +3995,89 @@ function renderGroups(){
   wrap.innerHTML=html||'<div class="empty">暂无记录</div>';
 }
 
+/* ===== 网页版云同步桥（浏览器里没有原生 Android 接口时启用） ===== */
+window.__WEB_MODE = !window.Android;
+(function(){
+  if (!window.__WEB_MODE) return;
+  var WGHT = "https://api.github.com/repos/a872617/nwpdata/contents/";
+  var TKEY = "nwp_gh_token";
+  function tok(){ try { return localStorage.getItem(TKEY) || ""; } catch(e){ return ""; } }
+  function hdr(){ return { "Authorization": "token " + tok(), "Accept": "application/vnd.github+json", "Content-Type": "application/json" }; }
+  function encPath(p){ return p.split("/").map(encodeURIComponent).join("/"); }
+  function b64enc(txt){
+    var b = new TextEncoder().encode(txt), s = "";
+    for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return btoa(s);
+  }
+  function b64dec(b64){
+    var bin = atob(String(b64).replace(/\s/g, "")), a = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(a);
+  }
+  function url(id){ return WGHT + encPath("data/" + id + ".json"); }
+  window.Android = {
+    cloudGet: function(id){
+      if (!tok()){ setTimeout(function(){ try { window.__onCloudGet(id, null, "网页版未设置同步口令"); } catch(e){} }, 60); return; }
+      fetch(url(id) + "?t=" + Date.now(), { headers: hdr(), cache: "no-store" })
+        .then(function(r){ if (r.status === 404) return null; if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function(j){ var txt = null; if (j && j.content) txt = b64dec(j.content); try { window.__onCloudGet(id, txt, null); } catch(e){} })
+        .catch(function(e){ try { window.__onCloudGet(id, null, "网络异常：" + (e.message || e)); } catch(_){} });
+    },
+    cloudPut: function(id, json){
+      if (!tok()){ setTimeout(function(){ try { window.__onCloudPut(id, false, "网页版未设置同步口令"); } catch(e){} }, 60); return; }
+      var u = url(id), sha = null;
+      fetch(u + "?t=" + Date.now(), { headers: hdr(), cache: "no-store" })
+        .then(function(r){ return r.ok ? r.json() : null; })
+        .then(function(j){ if (j && j.sha) sha = j.sha;
+          var body = { message: "web sync " + id, content: b64enc(json), branch: "main" };
+          if (sha) body.sha = sha;
+          return fetch(u, { method: "PUT", headers: hdr(), body: JSON.stringify(body) });
+        })
+        .then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function(){ try { window.__onCloudPut(id, true, null); } catch(e){} })
+        .catch(function(e){ try { window.__onCloudPut(id, false, e.message || String(e)); } catch(_){} });
+    },
+    checkHot: function(){}, checkUpdate: function(){},
+    getHotUrl: function(){ return "https://a872617.github.io/nwpapp/"; },
+    setHotUrl: function(){}, openUrl: function(u){ try { window.open(u, "_blank"); } catch(e){} }
+  };
+  window.__webHasToken = function(){ return !!tok(); };
+  window.__setWebToken = function(t){ try { localStorage.setItem(TKEY, String(t || "").trim()); } catch(e){} paintWebBar(); };
+})();
+function paintWebBar(){
+  var bar = document.getElementById("webSyncBar");
+  if (!bar) return;
+  bar.style.display = (window.__WEB_MODE && !(window.__webHasToken && window.__webHasToken())) ? "block" : "none";
+}
+function webTokenPrompt(){
+  if (!window.__WEB_MODE){ return; }
+  var cur = "";
+  try { cur = localStorage.getItem("nwp_gh_token") || ""; } catch(e){}
+  openAsk("网页版云同步口令", [{ placeholder: "粘贴同步口令（ghp_ 开头）", value: cur }], function(v){
+    var t = String(v[0] || "").trim();
+    if (!t){ return false; }
+    window.__setWebToken(t);
+    try { localStorage.removeItem("nwp_first_sync"); } catch(e){}
+    toast("同步口令已保存，正在拉取云端数据…");
+    setTimeout(function(){
+      try { window.Android.cloudGet("__accounts"); } catch(e){}
+      setTimeout(function(){
+        try { cloudPull(); } catch(e){}
+        try { Android.cloudGet("__accounts"); } catch(e){}
+      }, 1200);
+    }, 300);
+    return true;
+  });
+}
+if (window.__WEB_MODE){
+  setTimeout(function(){
+    paintWebBar();
+    try { if (!window.__webHasToken()) webTokenPrompt(); } catch(e){}
+  }, 900);
+}
+
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.58";
+var CUR_VER = "5.59";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
