@@ -710,6 +710,7 @@ function accMergeIndex(json){
 }
 
 /* 同名账户去重：保留带密码 / Backup / 管理员的那条，另一条数据并入后打删除墓碑 */
+/* 账户去重只认后台 id：id 不同就是两个人，名字相同也不再合并 */
 function accDedupNames(){
   try {
     var l = accList();
@@ -721,50 +722,27 @@ function accDedupNames(){
       if (a.admin) s += 2;
       return s;
     }
-    var byName = {}, drop = [], i, j;
+    var best = {}, i;
     for (i = 0; i < l.length; i++){
-      var a = l[i], k = String(a.name || "").trim();
+      var a = l[i], k = String(a.id || "");
       if (!k) continue;
-      var b = byName[k];
-      if (!b){ byName[k] = a; continue; }
-      var sa = score(a), sb = score(b), keep, gone;
-      if (sa > sb){ keep = a; gone = b; }
-      else if (sa < sb){ keep = b; gone = a; }
-      else {
-        var ta = Number(a.ts) || 0, tb = Number(b.ts) || 0;
-        keep = (ta && tb) ? (ta <= tb ? a : b) : b;
-        gone = (keep === a) ? b : a;
-      }
-      mergeAccLocal(gone.id, keep.id);
-      drop.push(gone.id);
-      byName[k] = keep;
+      var b = best[k];
+      if (!b || score(a) > score(b)) best[k] = a;
     }
-    if (!drop.length) return false;
-    var dm = delMap(), out = [], cur = curAccId(), newCur = cur;
+    var out = [], used = {};
     for (i = 0; i < l.length; i++){
-      if (drop.indexOf(l[i].id) >= 0){
-        dm[l[i].id] = Date.now();
-        if (l[i].id === cur){
-          for (j = 0; j < l.length; j++){
-            if (l[j].id !== l[i].id && String(l[j].name || "").trim() === String(l[i].name || "").trim()){
-              newCur = l[j].id; break;
-            }
-          }
-        }
-        continue;
-      }
-      out.push(l[i]);
+      var x = l[i], k2 = String(x.id || "");
+      if (!k2){ out.push(x); continue; }
+      if (used[k2]) continue;           /* 同一个 id 只保留一条，不写墓碑、不动数据 */
+      used[k2] = 1;
+      out.push(best[k2] || x);
     }
-    saveDelMap(dm);
+    if (out.length === l.length) return false;
     accSaveList(out);
-    if (newCur !== cur){
-      localStorage.setItem(CUR_ACC, newCur);
-      try { render(); } catch(e){}
-    }
     try { renderAccList(); } catch(e){}
     try { refreshAccName(); } catch(e){}
     accPushNow();
-    try { toast("已合并同名的重复账户"); } catch(e){}
+    try { toast("已清理同一个账户的重复条目"); } catch(e){}
     return true;
   } catch(e){ return false; }
 }
@@ -5339,8 +5317,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.10";
-var BUILD_TS = 1797071966798;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.11";
+var BUILD_TS = 1797072322336;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
