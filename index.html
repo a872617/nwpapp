@@ -1056,18 +1056,24 @@ function ocrBake(){
   return cv;
 }
 var _ocrScale = 1;
+var _ocrScaleFocus = false;  /* true = 放大后把选框中点滚到视野中央 */
 function ocrCenterScale(s){
   s = Math.max(0.6, Math.min(8, s));
   if (Math.abs(s - _ocrScale) < 0.01) return;
   var host = document.getElementById("ocEditor"), wrap = document.getElementById("ocWrap");
   var w = wrap.offsetWidth || 1, h = wrap.offsetHeight || 1;
   var cx = (host.scrollLeft + host.clientWidth / 2) / w, cy = (host.scrollTop + host.clientHeight / 2) / h;
+  if (_ocrScaleFocus && _ocrRect){
+    cx = (_ocrRect.x + _ocrRect.w / 2) / 100;
+    cy = (_ocrRect.y + _ocrRect.h / 2) / 100;
+  }
   _ocrScale = s;
   ocrDrawEditor();
   host.scrollLeft = cx * (wrap.offsetWidth || 1) - host.clientWidth / 2;
   host.scrollTop = cy * (wrap.offsetHeight || 1) - host.clientHeight / 2;
 }
 function ocrToggleZoom(){
+  _ocrScaleFocus = true;
   if (_ocrScale < 1.4) ocrCenterScale(2);
   else if (_ocrScale < 2.8) ocrCenterScale(3.5);
   else ocrCenterScale(1);
@@ -1085,6 +1091,7 @@ function ocrToggleZoom(){
     }, { passive: false });
     host.addEventListener("touchmove", function(e){
       if (pinch && e.touches.length === 2){
+        _ocrScaleFocus = false;
         var r = dist(e.touches) / (pinch.d || 1);
         ocrCenterScale(pinch.s * r);
         e.preventDefault();
@@ -1096,7 +1103,7 @@ function ocrToggleZoom(){
       e.preventDefault();
       ocrCenterScale(_ocrScale * (e.deltaY < 0 ? 1.12 : 0.89));
     }, { passive: false });
-    host.addEventListener("dblclick", function(e){ e.preventDefault(); ocrToggleZoom(); });
+    host.addEventListener("dblclick", function(e){ e.preventDefault(); _ocrScaleFocus = true; ocrToggleZoom(); });
   }
   window.__ocrBindZoom = bind;
 })();
@@ -1118,7 +1125,7 @@ function ocrDrawEditor(){
   dctx.drawImage(cv, 0, 0, disp.width, disp.height);
   var r = document.getElementById("ocRect");
   var wrap = document.getElementById("ocWrap");
-  var zb = document.getElementById("ocZoomBtn"); if (zb) zb.textContent = "放大";
+  var zb = document.getElementById("ocZoomBtn"); if (zb) zb.textContent = "放大 " + Math.round(_ocrScale * 100) + "%";
   wrap.style.display = "inline-block";
   wrap.style.width = ew + "px"; wrap.style.height = eh + "px";
   ocrPaintRect();
@@ -1128,6 +1135,11 @@ function ocrDrawEditor(){
 function ocrPaintRect(){
   var r = document.getElementById("ocRect");
   if (!r) return;
+  /* 放大预览时让选框的边线和手柄同步变粗变大，视觉上跟着图片一起放大 */
+  var gk = Math.max(1, Math.min(2.2, Math.pow(_ocrScale, 0.45)));
+  r.style.borderWidth = (2 * gk).toFixed(1) + "px";
+  var hs = r.getElementsByTagName("span");
+  for (var hi = 0; hi < hs.length; hi++) hs[hi].style.transform = "scale(" + gk.toFixed(2) + ")";
   r.style.left = _ocrRect.x + "%"; r.style.top = _ocrRect.y + "%";
   r.style.width = _ocrRect.w + "%"; r.style.height = _ocrRect.h + "%";
 }
@@ -4519,7 +4531,7 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.81";
+var CUR_VER = "5.82";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
