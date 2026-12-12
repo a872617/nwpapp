@@ -1410,30 +1410,64 @@ function ocrRotate(d){
   };
 })();
 /* ---------- 处理 + 识别 ---------- */
-function ocrPrepare(bin){
+/* mode: "bin" 灰度+Otsu 二值（拍照表格首选） / "gray" 灰度增强 / "color" 原样 */
+function ocrPrepare(mode){
   var cv = ocrBake();
   var pct = ocrRectPct();
   var sx = Math.round(cv.width * pct.x / 100), sy = Math.round(cv.height * pct.y / 100);
   var sw = Math.max(20, Math.round(cv.width * pct.w / 100)), sh = Math.max(20, Math.round(cv.height * pct.h / 100));
-  var target = Math.min(1800, Math.max(900, sw));
+  var target = Math.min(2100, Math.max(1000, sw));
   var k = target / sw;
   var ow = Math.round(sw * k), oh = Math.round(sh * k);
   var out = document.createElement("canvas"); out.width = ow; out.height = oh;
   var c = out.getContext("2d");
+  c.imageSmoothingEnabled = true;
+  if (c.imageSmoothingQuality) c.imageSmoothingQuality = "high";
   c.drawImage(cv, sx, sy, sw, sh, 0, 0, ow, oh);
-  /* 本地引擎才做灰度+对比；云端用原图效果更好 */
-  if (bin) try {
-    var d = c.getImageData(0, 0, ow, oh), a = d.data, mn = 255, mx = 0, i, v;
-    for (i = 0; i < a.length; i += 4){ v = (a[i] * 0.299 + a[i + 1] * 0.587 + a[i + 2] * 0.114) | 0; if (v < mn) mn = v; if (v > mx) mx = v; }
-    var rng = Math.max(1, mx - mn);
-    for (i = 0; i < a.length; i += 4){
-      v = (a[i] * 0.299 + a[i + 1] * 0.587 + a[i + 2] * 0.114) | 0;
-      v = Math.round((v - mn) / rng * 255); v = v < 150 ? v : 255;
-      a[i] = a[i + 1] = a[i + 2] = v;
+  if (mode === "bin" || mode === "gray") ocrEnhance(c, ow, oh, mode === "bin");
+  return out;
+}
+/* 灰度 + 分位拉伸（去掉反光/灰底），bin 时再按 Otsu 阈值二值化 */
+function ocrEnhance(c, ow, oh, bin){
+  try {
+    var d = c.getImageData(0, 0, ow, oh), a = d.data, n = ow * oh, i, v;
+    var g = new Uint8Array(n), hist = new Uint32Array(256);
+    for (i = 0; i < n; i++){
+      v = (a[i * 4] * 0.299 + a[i * 4 + 1] * 0.587 + a[i * 4 + 2] * 0.114) | 0;
+      if (v < 0) v = 0; if (v > 255) v = 255;
+      g[i] = v; hist[v]++;
     }
+    /* 分位拉伸：压掉 2% 暗端与 2% 亮端 */
+    var lo = 0, hi = 255, acc = 0, loCut = n * 0.02, hiCut = n * 0.02, j;
+    for (j = 0, acc = 0; j < 256; j++){ acc += hist[j]; if (acc >= loCut){ lo = j; break; } }
+    for (j = 255, acc = 0; j >= 0; j--){ acc += hist[j]; if (acc >= hiCut){ hi = j; break; } }
+    if (hi <= lo){ lo = 0; hi = 255; }
+    var rng = hi - lo;
+    for (i = 0; i < n; i++){
+      v = Math.round((g[i] - lo) / rng * 255);
+      g[i] = v < 0 ? 0 : (v > 255 ? 255 : v);
+    }
+    if (bin){
+      /* Otsu */
+      var h2 = new Uint32Array(256), sum = 0, cnt2 = 0;
+      for (i = 0; i < n; i++){ h2[g[i]]++; }
+      for (i = 0; i < 256; i++) sum += i * h2[i];
+      var sumB = 0, wB = 0, best = 0, thr = 128;
+      for (i = 0; i < 256; i++){
+        wB += h2[i]; if (!wB) continue;
+        var wF = n - wB; if (!wF) break;
+        sumB += i * h2[i];
+        var mB = sumB / wB, mF = (sum - sumB) / wF;
+        var between = wB * wF * (mB - mF) * (mB - mF);
+        if (between > best){ best = between; thr = i; }
+      }
+      if (thr < 90) thr = 90;
+      if (thr > 200) thr = 200;
+      for (i = 0; i < n; i++) g[i] = g[i] > thr ? 255 : 0;
+    }
+    for (i = 0; i < n; i++){ a[i * 4] = a[i * 4 + 1] = a[i * 4 + 2] = g[i]; a[i * 4 + 3] = 255; }
     c.putImageData(d, 0, 0);
   } catch(e){}
-  return out;
 }
 function loadTesseract(cb, err){
   if (window.Tesseract) return cb();
@@ -1537,25 +1571,56 @@ function ocrRunLocal(cv){
     });
   }, function(){ ocrStatus("识别引擎加载失败，请检查网络后重试"); });
 }
+function ocrJpeg(cv){
+  var q = 0.86, url = "";
+  for (var i = 0; i < 4; i++){
+    try { url = cv.toDataURL("image/jpeg", q); } catch(e){ return ""; }
+    var bytes = Math.round(url.length * 3 / 4);
+    if (bytes <= 950 * 1024) return url;
+    q -= 0.16;
+  }
+  return url;
+}
+/* 两版图：二值版（表格文字最清楚）优先，彩色版兜底补缺项 */
 function ocrRun(){
   if (!_ocrImg){ toast("先选一张图片"); return; }
-  var cv = ocrPrepare(false);
-  var dataUrl = "";
-  try { dataUrl = cv.toDataURL("image/jpeg", 0.94); } catch(e){}
-  if (!dataUrl){ ocrRunLocal(ocrPrepare(true)); return; }
+  var binUrl = ocrJpeg(ocrPrepare("bin"));
+  var colUrl = ocrJpeg(ocrPrepare("color"));
+  if (!binUrl){ ocrRunLocal(ocrPrepare("bin")); return; }
   var keys = OCR_KEYS.slice();
   try { var mine = localStorage.getItem("nwp_ocr_key"); if (mine) keys.unshift(mine); } catch(e){}
-  var i = 0;
-  function next(){
-    if (i >= keys.length){ ocrRunLocal(ocrPrepare(true)); return; }
-    var k = keys[i++];
-    ocrStatus("正在识别…");
-    ocrCloud(k, dataUrl, function(txt){
-      try { localStorage.setItem("nwp_ocr_ran", "1"); } catch(e){}
-      ocrFinish(txt);
-    }, function(){ next(); });
+  function run(url, ok, fail){
+    var i = 0;
+    function next(){
+      if (i >= keys.length){ fail(); return; }
+      var k = keys[i++];
+      ocrCloud(k, url, function(txt){
+        try { localStorage.setItem("nwp_ocr_ran", "1"); } catch(e){}
+        ok(txt);
+      }, next);
+    }
+    next();
   }
-  next();
+  ocrStatus("正在识别…（二值增强）");
+  run(binUrl, function(t1){
+    var v1 = calcParseVals(t1);
+    var lack = (v1.dev === undefined || v1.sb === undefined);
+    if (!lack || !colUrl){ ocrFinish(t1); return; }
+    ocrStatus("正在识别…（彩色原图复核）");
+    run(colUrl, function(t2){
+      var v2 = calcParseVals(t2);
+      var add = [];
+      [["dev", "Dev Engineering"], ["soak", "Parts are Soaking"], ["sb", "Standby"],
+       ["alarm", "Alarm Recovery"], ["out", "Output Full / Tray Needed"]].forEach(function(pp){
+        if (v1[pp[0]] === undefined && v2[pp[0]] !== undefined) add.push(pp[1] + " " + v2[pp[0]]);
+      });
+      ocrFinish(add.length ? (t1 + "\n" + add.join("\n")) : t1);
+    }, function(){ ocrFinish(t1); });
+  }, function(){
+    if (!colUrl){ ocrRunLocal(ocrPrepare("bin")); return; }
+    ocrStatus("正在识别…（彩色原图）");
+    run(colUrl, function(t2){ ocrFinish(t2); }, function(){ ocrRunLocal(ocrPrepare("bin")); });
+  });
 }
 function ocrNum(t){
   var m = String(t || "").replace(/[,，]/g, "").match(/\d+(?:\.\d+)?/g);
@@ -5046,9 +5111,16 @@ function calcParseVals(text){
     ["out",   [/output\s*full|tray\s*need/i, /output|tray/i], null]
   ];
   var out = {};
+  function fixNum(raw){
+    /* “035” / “061” 是丢了小数点的 0.35 / 0.61 */
+    var t = String(raw).replace(/^0(\d{2})$/, "0.$1");
+    var v = Number(t);
+    return isFinite(v) ? v : null;
+  }
   function numOf(ln){
-    var n = ocrNum(ln || "");
-    return n.length ? n[0] : null;
+    var m = String(ln || "").replace(/[，,]/g, ".").match(/\d+(?:\.\d+)?/g);
+    if (!m) return null;
+    return fixNum(m[m.length - 1]);
   }
   for (var k = 0; k < KEYS.length; k++){
     var key = KEYS[k][0], regs = KEYS[k][1], skip = KEYS[k][2];
@@ -5073,7 +5145,72 @@ function calcParseVals(text){
       }
     }
   }
+  try { calcSubtotalFix(lines, out); } catch(e){}
   return out;
+}
+/* 用每组 Subtotal 反算并纠正目标项（拍照表格里少数数字最容易错） */
+function calcSubtotalFix(lines, out){
+  var KEYS = [
+    ["dev",   [/dev\s*engineering/i, /^\W*engineering\b/i], /issue|standby/i],
+    ["soak",  [/soaking/i, /soak/i], null],
+    ["sb",    [/standby/i], /to\s+standby/i],
+    ["alarm", [/alarm\s*recovery/i, /alarm/i], null],
+    ["out",   [/output\s*full|tray\s*need/i, /output|tray/i], null]
+  ];
+  function fixNum(raw){
+    var t = String(raw).replace(/^0(\d{2})$/, "0.$1");
+    var v = Number(t);
+    return isFinite(v) ? v : null;
+  }
+  function numOf(ln){
+    var m = String(ln || "").replace(/[，,]/g, ".").match(/\d+(?:\.\d+)?/g);
+    if (!m) return null;
+    return fixNum(m[m.length - 1]);
+  }
+  function keyOf(ln){
+    for (var k = 0; k < KEYS.length; k++){
+      if (!KEYS[k][1].some(function(re){ return re.test(ln); })) continue;
+      if (KEYS[k][2] && KEYS[k][2].test(ln)) continue;
+      return KEYS[k][0];
+    }
+    return null;
+  }
+  var groups = [], cur = [];
+  for (var i = 0; i < lines.length; i++){
+    var ln = lines[i];
+    if (/sub\s*total|小计/i.test(ln)){
+      var sv = numOf(ln);
+      if (sv !== null) groups.push({ items: cur.slice(), sub: sv });
+      cur = [];
+      continue;
+    }
+    var v = numOf(ln);
+    if (v !== null) cur.push({ ln: ln, v: v });
+  }
+  groups.forEach(function(g){
+    if (!g.items.length) return;
+    var hit = [];
+    g.items.forEach(function(it){
+      var kk = keyOf(it.ln);
+      if (kk) hit.push({ k: kk, it: it });
+    });
+    if (hit.length !== 1) return;
+    var sum = g.items.reduce(function(a, b){ return a + b.v; }, 0);
+    /* 小计也可能丢小数点（126 = 1.26） */
+    var cands = [g.sub, g.sub / 10, g.sub / 100], sub = null, best = 1e9;
+    for (var c = 0; c < cands.length; c++){
+      var d = Math.abs(cands[c] - sum);
+      if (d < best){ best = d; sub = cands[c]; }
+    }
+    if (sub === null || Math.abs(sub - sum) > 1.2) return;
+    var now = sub - (sum - hit[0].it.v);
+    now = Math.round(now * 100) / 100;
+    var old = hit[0].it.v;
+    if (now < 0 || now > 100) return;
+    if (Math.abs(now - old) > 1) return;
+    if (Math.abs(sub - sum) < 0.005) return;      /* 本来就对，不折腾 */
+    out[hit[0].k] = now;
+  });
 }
 function ny(ln){ return !/soaking|soak|standby|alarm|output|tray|engineering/i.test(ln); }
 /* 录入页日期跟随计算页选择的日期（只在录入页为空或与旧值相同时跟，不硬覆盖手工改的） */
@@ -5317,8 +5454,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.11";
-var BUILD_TS = 1797072322336;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.12";
+var BUILD_TS = 1797073645713;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
