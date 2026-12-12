@@ -1667,7 +1667,16 @@ function ocrApply(){
     toast(got.length ? ("已填入计算页：" + got.join("　")) : "没认出数值，可在识别结果里手动改后再点一次");
     return;
   }
-  var p = parseOcrRow(txt);
+  /* 先摘出 Dev Engineering / Standby 等指标行，免得它们的数值被当成机台、实作、结料 */
+  var cv0 = calcParseVals(txt);
+  var txtRest = txt;
+  if (cv0.dev !== undefined || cv0.sb !== undefined || cv0.soak !== undefined
+      || cv0.alarm !== undefined || cv0.out !== undefined){
+    txtRest = txt.split(/\n+/).filter(function(l){
+      return !/dev\s*engineering|standby|soaking|soak|alarm|output|tray/i.test(l);
+    }).join("\n");
+  }
+  var p = parseOcrRow(txtRest);
   if (p.date) document.getElementById("date").value = p.date;
   if (p.daynight) document.getElementById("daynight").value = p.daynight;
   if (p.shift) document.getElementById("shift").value = p.shift;
@@ -1675,9 +1684,21 @@ function ocrApply(){
   if (p.real != null) document.getElementById("real").value = p.real;
   if (p.piece != null) document.getElementById("piece").value = p.piece;
   try { window.__mkSel = ""; var tg = document.getElementById("mkNameTag"); if (tg) tg.textContent = ""; } catch(e){}
+  /* 录入页也认 Dev Engineering / Standby 两项，两项都有就自动提交 */
+  var cv = cv0;
+  if (cv.dev !== undefined) document.getElementById("eng").value = cv.dev;
+  if (cv.sb !== undefined) document.getElementById("standby").value = cv.sb;
   ocrClose();
-  toast(p.summary || "已把识别结果填入表单，请核对后提交");
   switchTab("input");
+  var autoOk = (cv.dev !== undefined && cv.sb !== undefined);
+  var hasKey = !!(document.getElementById("date").value && (document.getElementById("machine").value || "").trim());
+  if (autoOk && hasKey){
+    toast("识别到 Dev Engineering " + cv.dev + "、Standby " + cv.sb + "，正在自动提交");
+    setTimeout(function(){ window.__rmForce = true; addRecord(true); }, 420);
+    return;
+  }
+  if (autoOk) toast("识别到 Dev Engineering / Standby，但缺日期或机台，已填入表单未提交");
+  else toast(p.summary || "已把识别结果填入表单，请核对后提交");
 }
 
 /* 默认账户（未改名）不允许录入数据 */
@@ -1693,7 +1714,7 @@ function guardDefaultAcc(){
   setTimeout(function(){ try { if (document.getElementById("accModal") && document.getElementById("accModal").style.display === "block") return; openAcc(); } catch(e){} }, 400);
   return false;
 }
-function addRecord(){
+function addRecord(forceCover){
   if (!guardDefaultAcc()) return;
   var date = document.getElementById("date").value;
   var shift = document.getElementById("shift").value;
@@ -1724,14 +1745,24 @@ function addRecord(){
       if (arr[qi].date === date && (arr[qi].daynight || "") === daynight && (arr[qi].shift || "") === shift) { dup = arr[qi]; break; }
     }
     if (dup){
-      askDupTip(date + " " + daynight + " " + shift + "班 已经提交过（机台 " + effMachine(dup) + "，实作 " + numFmt(dup.real) + "，结料 " + numFmt(dup.piece) + "）。", dup.id);
-      return;
+      if (!forceCover){
+        askDupTip(date + " " + daynight + " " + shift + "班 已经提交过（机台 " + effMachine(dup) + "，实作 " + numFmt(dup.real) + "，结料 " + numFmt(dup.piece) + "）。", dup.id);
+        return;
+      }
+      /* 自动提交：同日同班直接覆盖原记录 */
+      Object.assign(dup, { machine: m, mname: mname, real: real, piece: piece, eng: eng, standby: standby, remark: remark, updatedAt: Date.now() });
+      window.__autoCovered = 1;
+    } else {
+      arr.push({ id: Date.now() + Math.random(), date: date, shift: shift, daynight: daynight, machine: m, mname: mname, real: real, piece: piece, eng: eng, standby: standby, remark: remark, updatedAt: Date.now() });
     }
-    arr.push({ id: Date.now() + Math.random(), date: date, shift: shift, daynight: daynight, machine: m, mname: mname, real: real, piece: piece, eng: eng, standby: standby, remark: remark, updatedAt: Date.now() });
   }
   save(arr);
   resetForm();
   render();
+  if (window.__autoCovered){
+    window.__autoCovered = 0;
+    toast("已自动提交（同日同班已有记录，已覆盖）");
+  }
 }
 
 function editRecord(id){
@@ -5293,8 +5324,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.08";
-var BUILD_TS = 1797071224079;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.09";
+var BUILD_TS = 1797071728780;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
