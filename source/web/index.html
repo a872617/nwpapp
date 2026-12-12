@@ -4749,8 +4749,13 @@ function calcSubmit(){
   clearTimeout(calcSaveTimer);
   calcDirty = false;
   calcStoreSet(d, calcValOf('calcSoak'), calcValOf('calcSb'), calcValOf('calcAlarm'), calcValOf('calcOut'));
+  /* 提交后清空填写区，已存的值在下方历史里查看 */
+  ['calcSoak','calcSb','calcAlarm','calcOut'].forEach(function(id){
+    var el = document.getElementById(id); if (el) el.value = "";
+  });
+  calcDirty = false;
   calcRun();
-  toast("已提交 " + d + " 的数值");
+  toast("已提交 " + d + " 的数值，填写区已清空");
 }
 function calcTouch(){
   var el = document.getElementById('panel-calc');
@@ -4970,8 +4975,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.90";
-var BUILD_TS = 1797066431733;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "5.91";
+var BUILD_TS = 1797067338661;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
