@@ -361,10 +361,10 @@ table.vmini td .cact.dl{color:#B23A48}
           <label><span class="mk-lb"><span>机台</span><span id="mkNameTag" class="mk-tag"></span></span><span class="mk-wrap"><input id="machine" type="text" placeholder="数值或选择" oninput="window.__mkSel='';var t=document.getElementById('mkNameTag');if(t)t.textContent=''"><button type="button" class="mk-btn" onclick="openMachinePick()">▾</button></span></label>
           <label>实作（颗）<input id="real" type="number" inputmode="decimal"></label>
           <label>结料批数<input id="piece" type="number" inputmode="decimal"></label>
-          <label>工程师借用 Eng（%）<input id="eng" type="number" inputmode="decimal" placeholder="0" oninput="calcTouch()"></label>
-          <label>停机时间 Non（%）<input id="standby" type="number" inputmode="decimal" placeholder="0" oninput="calcTouch()"></label>
+          <label>Dev Engineering（%）<input id="eng" type="number" inputmode="decimal" placeholder="0" oninput="calcTouch()"></label>
+          <label>Standby（%）<input id="standby" type="number" inputmode="decimal" placeholder="0" oninput="calcTouch()"></label>
         </div>
-        <div class="fc-tip">机台数 =（100 − 工程师借用 Eng − 停机时间 Non）÷ 100 × 实际机台；Eng 与 Non 都不填时，机台列直接显示录入的机台值。</div>
+        <div class="fc-tip">机台数 =（100 − Dev Engineering − Standby）÷ 100 × 实际机台；两项都不填时，机台列直接显示录入的机台值。</div>
         <label class="wide">备注<textarea id="remark" rows="2" oninput="updRemarkCount()" placeholder="选填，例如：换料 / 停机 30 分钟"></textarea><span class="rc-row"><span class="rc-hint">超出 35 字会自动缩小字号</span><span id="remarkCount" class="rc-tip">0 / 35 字</span></span></label>
         <div class="fc-foot">
           <button class="btn-cancel" id="cancelBtn" style="display:none" onclick="cancelEdit()">退出编辑</button>
@@ -397,7 +397,7 @@ table.vmini td .cact.dl{color:#B23A48}
         <div class="fc-head"><span>数值折算</span><span style="display:flex;gap:6px"><button type="button" class="ocr-btn" onclick="ocrPickCalc()">识图填表<em class="exp-mini">实验性</em></button><button type="button" class="ocr-btn" onclick="calcBlank()">刷新</button></span></div>
         <div class="fc-grid" style="margin-top:0">
           <label>日期<input id="calcDate" type="date" onchange="calcBlank()"></label>
-          <label>基数（100 − Eng − Non）<input id="calcBase" type="text" readonly placeholder="—"></label>
+          <label>基数（100 − Dev Engineering − Standby）<input id="calcBase" type="text" readonly placeholder="—"></label>
         </div>
         <div class="ci">
           <div class="ci-t">预热等待<em>Parts are soaking</em></div>
@@ -416,7 +416,7 @@ table.vmini td .cact.dl{color:#B23A48}
           <div class="ci-row"><input id="calcOut" type="number" inputmode="decimal" placeholder="填写数值" oninput="calcTouchEdit()"><input id="calcOutPct" type="text" readonly placeholder="折算结果"></div>
         </div>
         <button type="button" id="calcSubmitBtn" onclick="calcSubmit()" style="width:100%;margin-top:11px;padding:12px;border:0;border-radius:9px;background:var(--main);color:#fff;font-size:15px;font-weight:700">提交记录</button>
-        <div class="fc-tip" id="calcTip">基数取录入界面的 100 − Eng − Non；未填时取最近一条记录。计算：填写数值 ÷ 基数 × 100。</div>
+        <div class="fc-tip" id="calcTip">基数取录入界面的 100 − Dev Engineering − Standby；未填时取最近一条记录。计算：填写数值 ÷ 基数 × 100。</div>
       </div>
     </section>
 
@@ -2661,7 +2661,7 @@ function generateValueImage(){
       /* 页脚 */
       var n = new Date();
       function p2(x){ return String(x).padStart(2, "0"); }
-      txt("公式：填写数值 ÷ 基数 × 100　基数 = 100 − Eng − Non", MARGIN, hh - 24, "left", f("400", 8.5), pal.mauve);
+      txt("公式：填写数值 ÷ 基数 × 100　基数 = 100 − Dev Engineering − Standby", MARGIN, hh - 24, "left", f("400", 8.5), pal.mauve);
       txt("共 " + ds.length + " 天 " + ds[ds.length-1] + " – " + ds[0] + (pages.length > 1 ? ("　第 " + (pIdx+1) + "/" + pages.length + " 页") : ""),
           W - MARGIN, hh - 24, "right", f("400", 8.5), pal.mauve);
 
@@ -4748,7 +4748,7 @@ function restoreBackup(){
   toast("已恢复 " + snaps[idx].records.length + " 条记录");
 }
 
-/* ===== 数值折算：基数 = 100 − Eng − Non（按日期取录入数据）===== */
+/* ===== 数值折算：基数 = 100 − Dev Engineering − Standby（按日期取录入数据）===== */
 var CALC_KEY_BASE = "nwp_calcvals";
 function valRangeVal(){
   var f = document.getElementById("valFrom"), t = document.getElementById("valTo");
@@ -4956,8 +4956,8 @@ function calcSync(){
     bi.placeholder = (b === null) ? '当日无录入' : '—';
   }
   var tip = document.getElementById('calcTip');
-  if (tip && !d) tip.textContent = '日期必选：先选择日期，基数按该日录入的 Eng / Non 自动计算；计算：填写数值 ÷ 基数 × 100。';
-  else if (tip && ovr) tip.textContent = '基数来自识图：' + calcNum(ovr.v) + '（100 − Eng − Non）。计算：填写数值 ÷ 基数 × 100。';
+  if (tip && !d) tip.textContent = '日期必选：先选择日期，基数按该日录入的 Dev Engineering / Standby 自动计算；计算：填写数值 ÷ 基数 × 100。';
+  else if (tip && ovr) tip.textContent = '基数来自识图：' + calcNum(ovr.v) + '（100 − Dev Engineering − Standby）。计算：填写数值 ÷ 基数 × 100。';
   else if (tip) tip.textContent = (b === null)
     ? ('该日期没有录入记录，基数按 100 计。日期：' + (d || '未选'))
     : ('基数来源：' + d + ' 共 ' + b.n + ' 条（100 − ' + calcNum(b.e) + ' − ' + calcNum(b.s) + '）　计算：填写数值 ÷ 基数 × 100。');
@@ -5216,8 +5216,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.99";
-var BUILD_TS = 1797069091748;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.00";
+var BUILD_TS = 1797069247940;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
