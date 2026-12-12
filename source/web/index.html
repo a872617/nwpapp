@@ -30,26 +30,26 @@ body{background:var(--bg);padding-bottom:76px;overflow-x:hidden}
 .ab-hist{border:1.5px solid rgba(255,255,255,.55);border-radius:50%!important;font-size:16px!important}
 
 /* 操作条 */
-.actions{display:flex;gap:8px;padding:12px 16px 4px;flex-wrap:wrap}
+.actions{display:flex;gap:8px;padding:10px 16px 2px;flex-wrap:wrap}
 .act-pill{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;padding:10px 2px;border:1px solid var(--line);background:rgba(255,255,255,.7);border-radius:10px;font-size:13px;font-weight:600;color:var(--main);cursor:pointer}
 .act-pill::after{content:"▾";font-size:10px;color:var(--sec)}
 .act-pill:first-child{background:var(--main);color:#fff;border-color:var(--main)}
 .act-pill:first-child::after{color:#fff}
 
-main.content{padding:12px 16px}
+main.content{padding:10px 14px}
 
 /* 录入卡片 */
-.form-card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 10px rgba(19,50,92,.08)}
+.form-card{background:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 2px 10px rgba(19,50,92,.08)}
 .fc-edit-tag{font-size:11px;font-weight:600;color:#E8622C;background:#FFF1E9;border-radius:6px;padding:1px 7px;margin-left:8px;vertical-align:middle}
-.fc-head{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:700;color:var(--ink);margin-bottom:12px}
-.fc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
-label{display:block;font-size:12px;font-weight:600;color:var(--sec);margin:0 0 4px}
-input,select,textarea{width:100%;padding:11px 10px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff;-webkit-appearance:none;appearance:none;min-height:44px}
+.fc-head{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:700;color:var(--ink);margin-bottom:6px}
+.fc-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px}
+label{display:block;font-size:11.5px;font-weight:600;color:var(--sec);margin:0 0 3px}
+input,select,textarea{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff;-webkit-appearance:none;appearance:none;min-height:38px}
 select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' stroke='%23888' stroke-width='1.6' fill='none'/></svg>");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
-textarea{min-height:58px;resize:vertical}
-.wide{margin-top:12px}
-.fc-foot{display:flex;gap:10px;margin-top:16px;align-items:center}
-.btn-submit{margin-left:auto;padding:12px 26px;border:none;border-radius:999px;background:var(--orange);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+textarea{min-height:44px;resize:vertical}
+.wide{margin-top:7px}
+.fc-foot{display:flex;gap:10px;margin-top:10px;align-items:center}
+.btn-submit{margin-left:auto;padding:10px 26px;border:none;border-radius:999px;background:var(--orange);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
 .btn-cancel{padding:12px 18px;border:1px solid var(--line);background:#fff;color:var(--sec);border-radius:999px;font-size:14px;cursor:pointer}
 
 /* 历史分组卡片 */
@@ -254,10 +254,10 @@ textarea{min-height:58px;resize:vertical}
   #tableWrap th:nth-child(6),#tableWrap td:nth-child(6){min-width:66px}
   #tableWrap th:nth-child(7),#tableWrap td:nth-child(7){display:none}
 }
-.rc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:5px}
+.rc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:3px}
 .rc-hint{font-size:12px;color:#93a1b3;line-height:1.45;flex:1}
 .rc-tip{font-size:12px;color:#93a1b3;white-space:nowrap}
-.fc-tip{font-size:12px;line-height:1.55;color:#8a99ab;background:#F5F8FC;border-left:3px solid #C9D8EA;border-radius:0 6px 6px 0;padding:8px 10px;margin:2px 0 10px}
+.fc-tip{font-size:11px;line-height:1.45;color:#8a99ab;background:#F5F8FC;border-left:3px solid #C9D8EA;border-radius:0 6px 6px 0;padding:5px 8px;margin:2px 0 7px}
 .rc-tip.over{color:#e8622c;font-weight:700}
 .rk-mask{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px}
 .rk-box{background:#fff;border-radius:16px;width:100%;max-width:330px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.3)}
@@ -293,7 +293,7 @@ textarea{min-height:58px;resize:vertical}
       <div class="form-card">
         <div class="fc-head">当前录入</div>
         <label class="wide" style="margin-top:0">标题（官方版表头）<input id="repTitle" type="text" placeholder="例如：PS 800" oninput="saveRepTitle(this.value)"></label>
-        <div class="fc-grid" style="margin-top:10px">
+        <div class="fc-grid" style="margin-top:7px">
           <label>日期<input id="date" type="date"></label>
           <label>班别<select id="daynight"><option value="白班">白班</option><option value="夜班">夜班</option></select></label>
           <label>班次<select id="shift"><option value="A">A班</option><option value="B">B班</option><option value="C">C班</option><option value="D">D班</option></select></label>
@@ -4071,7 +4071,7 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.65";
+var CUR_VER = "5.66";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
