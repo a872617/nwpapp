@@ -1,7 +1,7 @@
 {
  "id": "/nwpapp/",
- "name": "机台台账",
- "short_name": "机台台账",
+ "name": "实作数据管理",
+ "short_name": "实作数据管理",
  "description": "车间实作数据录入与报表",
  "start_url": "./",
  "scope": "./",
