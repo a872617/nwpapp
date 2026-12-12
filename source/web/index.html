@@ -394,7 +394,7 @@ table.vmini td .cact.dl{color:#B23A48}
 
     <section id="panel-calc" hidden>
       <div class="form-card">
-        <div class="fc-head"><span>数值折算</span><button type="button" class="ocr-btn" onclick="calcBlank()">刷新</button></div>
+        <div class="fc-head"><span>数值折算</span><span style="display:flex;gap:6px"><button type="button" class="ocr-btn" onclick="ocrPickCalc()">识图填表<em class="exp-mini">实验性</em></button><button type="button" class="ocr-btn" onclick="calcBlank()">刷新</button></span></div>
         <div class="fc-grid" style="margin-top:0">
           <label>日期<input id="calcDate" type="date" onchange="calcBlank()"></label>
           <label>基数（100 − Eng − Non）<input id="calcBase" type="text" readonly placeholder="—"></label>
@@ -1198,13 +1198,21 @@ function askRemarkOver(len){
 
 /* ===== 识图填表：选图 → 旋转/截取 → 识别 ===== */
 var _ocrImg = null, _ocrRot = 0, _ocrSrc = null, _ocrRect = { x: 8, y: 8, w: 84, h: 84 };
-function ocrPick(){
+var _ocrTarget = "input";
+function ocrPick(target){
+  _ocrTarget = (target === "calc") ? "calc" : "input";
   if (!guardDefaultAcc()) return;
   var m = document.getElementById("ocrPickModal");
   if (m){ m.style.display = "block"; return; }
   var el = document.getElementById("ocrFile"); if (el){ el.value = ""; el.click(); }
 }
 function ocrPickClose(){ var m = document.getElementById("ocrPickModal"); if (m) m.style.display = "none"; }
+/* 计算页：日期必须手动选好才能识图 */
+function ocrPickCalc(){
+  var di = document.getElementById("calcDate");
+  if (!di || !di.value){ toast("请先手动选择日期，再识图填表"); try { di && di.focus(); } catch(e){} return; }
+  ocrPick("calc");
+}
 function ocrChoose(src){
   ocrPickClose();
   var el = document.getElementById(src);
@@ -1231,6 +1239,8 @@ function ocrStart(input){
     ocrStatus("双指捏合或点“放大”看细节；拖动方框选区域，可左右旋转，然后点“开始识别”");
     ocrDrawEditor();
     ocrFitRect();
+    var ab = document.getElementById("ocrApplyBtn");
+    if (ab) ab.textContent = (_ocrTarget === "calc") ? "填入计算页" : "填入表单";
   };
   img.onerror = function(){ toast("图片打不开，换一张试试"); };
   img.src = URL.createObjectURL(f);
@@ -1600,6 +1610,14 @@ function parseOcrRow(text){
 }
 function ocrApply(){
   var txt = (document.getElementById("ocrText").value || "");
+  if (_ocrTarget === "calc"){
+    var cd = document.getElementById("calcDate");
+    if (!cd || !cd.value){ ocrClose(); toast("请先在计算页手动选择日期"); return; }
+    var got = calcApplyFromOcr(txt);
+    ocrClose();
+    toast(got.length ? ("已填入计算页：" + got.join("　")) : "没认出数值，可在识别结果里手动改后再点一次");
+    return;
+  }
   var p = parseOcrRow(txt);
   if (p.date) document.getElementById("date").value = p.date;
   if (p.daynight) document.getElementById("daynight").value = p.daynight;
@@ -4840,8 +4858,7 @@ function calcBlank(){
     var el = document.getElementById(id); if (el) el.value = "";
   });
   calcDirty = false;
-  var di = document.getElementById('calcDate');
-  if (di && !di.value) di.value = calcDefaultDate();
+  _calcBaseOvr = null;
   calcSync();
 }
 function calcLoadDate(){
@@ -4860,6 +4877,7 @@ function calcLoadDate(){
   calcSync();
 }
 var calcSaveTimer = null;
+var _calcBaseOvr = null;   /* 识图得到的基数 {date, v}，仅在当天生效 */
 var calcDirty = false;   /* 有未提交的输入：只做折算预览，不落库、不上传 */
 function calcTouchEdit(){
   calcDirty = true;
@@ -4928,13 +4946,19 @@ function calcTouch(){
 }
 function calcSync(){
   var di = document.getElementById('calcDate');
-  if (di && !di.value) di.value = calcDefaultDate();
   var d = di ? di.value : "";
   var b = calcBaseOfDate(d);
   var bi = document.getElementById('calcBase');
-  if (bi) { bi.value = (b === null) ? "" : calcNum(b.v); bi.placeholder = (b === null) ? '当日无录入' : '—'; }
+  var ovr = (_calcBaseOvr && _calcBaseOvr.date === d) ? _calcBaseOvr : null;
+  if (bi) {
+    if (ovr) bi.value = calcNum(ovr.v);
+    else bi.value = (b === null) ? "" : calcNum(b.v);
+    bi.placeholder = (b === null) ? '当日无录入' : '—';
+  }
   var tip = document.getElementById('calcTip');
-  if (tip) tip.textContent = (b === null)
+  if (tip && !d) tip.textContent = '日期必选：先选择日期，基数按该日录入的 Eng / Non 自动计算；计算：填写数值 ÷ 基数 × 100。';
+  else if (tip && ovr) tip.textContent = '基数来自识图：' + calcNum(ovr.v) + '（100 − Eng − Non）。计算：填写数值 ÷ 基数 × 100。';
+  else if (tip) tip.textContent = (b === null)
     ? ('该日期没有录入记录，基数按 100 计。日期：' + (d || '未选'))
     : ('基数来源：' + d + ' 共 ' + b.n + ' 条（100 − ' + calcNum(b.e) + ' − ' + calcNum(b.s) + '）　计算：填写数值 ÷ 基数 × 100。');
   calcRun();
@@ -4944,10 +4968,62 @@ function calcNum(v){
   var n = Math.round(Number(v) * 100) / 100;
   return String(n);
 }
+/* 从识别文字里取四项数值与 Eng / Non */
+function calcParseVals(text){
+  var lines = String(text || "").replace(/[：:]/g, " ").split(/\n+/)
+    .map(function(x){ return x.trim(); }).filter(function(x){ return x.length > 0; });
+  var KEYS = [
+    ["soak",  /预热|預熱|soak|浸泡/i],
+    ["sb",    /待机|待機|standby/i],
+    ["alarm", /报警|報警|警報|alarm/i],
+    ["out",   /满料|滿料|托盘|托盤|tray|output/i],
+    ["eng",   /工程师|工程師|借用|\beng\b/i],
+    ["non",   /停机|停機|\bnon\b/i]
+  ];
+  var out = {};
+  for (var i = 0; i < lines.length; i++){
+    for (var k = 0; k < KEYS.length; k++){
+      var key = KEYS[k][0];
+      if (out[key] !== undefined) continue;
+      if (!KEYS[k][1].test(lines[i])) continue;
+      var n = ocrNum(lines[i]);
+      if (!n.length && lines[i + 1]) n = ocrNum(lines[i + 1]);
+      if (n.length) out[key] = n[0];
+    }
+  }
+  return out;
+}
+function calcApplyFromOcr(txt){
+  var v = calcParseVals(txt);
+  var got = [];
+  function set(id, val, label){
+    if (val === undefined || val === null || val === "") return;
+    var el = document.getElementById(id);
+    if (el) el.value = val;
+    got.push(label + " " + val);
+  }
+  set("calcSoak", v.soak, "预热");
+  set("calcSb", v.sb, "待机");
+  set("calcAlarm", v.alarm, "报警");
+  set("calcOut", v.out, "满料");
+  /* 识别到 Eng / Non 就自己算基数 */
+  if (v.eng !== undefined || v.non !== undefined){
+    var e = Number(v.eng) || 0, n = Number(v.non) || 0, base = 100 - e - n;
+    var d = (document.getElementById("calcDate") || {}).value || "";
+    if (base > 0){
+      _calcBaseOvr = { date: d, v: base };
+      got.push("基数 " + calcNum(base));
+      try { toast("已按识图算出基数 " + calcNum(base) + "（100 − " + calcNum(e) + " − " + calcNum(n) + "）"); } catch(e2){}
+    }
+  }
+  calcSync();
+  calcRun();
+  return got;
+}
 function calcRun(){
   var d = ((document.getElementById('calcDate') || {}).value) || "";
   var b = calcBaseOfDate(d);
-  var base = b === null ? 100 : b.v;
+  var base = (_calcBaseOvr && _calcBaseOvr.date === d) ? _calcBaseOvr.v : (b === null ? 100 : b.v);
   var ok = base > 0;
   [['calcSoak','calcSoakPct'],['calcSb','calcSbPct'],['calcAlarm','calcAlarmPct'],['calcOut','calcOutPct']].forEach(function(pair){
     var i = document.getElementById(pair[0]), o = document.getElementById(pair[1]);
@@ -5140,8 +5216,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.96";
-var BUILD_TS = 1797068640963;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "5.99";
+var BUILD_TS = 1797069091748;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
@@ -5362,7 +5438,7 @@ try {
     <textarea id="ocrText" placeholder="识别出的文字会显示在这里，可手动修正后再填入"></textarea>
     <div class="oc-row">
       <button class="oc-cancel" onclick="ocrClose()">取消</button>
-      <button class="oc-ok" onclick="ocrApply()">填入表单</button>
+      <button class="oc-ok" id="ocrApplyBtn" onclick="ocrApply()">填入表单</button>
     </div>
   </div>
 </div>
