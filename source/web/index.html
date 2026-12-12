@@ -51,9 +51,9 @@ main.content{padding:10px 14px}
 #ocWrap{position:relative;line-height:0;border-radius:8px;overflow:hidden;background:#f4f7fb}
 #ocCanvas{display:block;border-radius:8px}
 #ocRect{position:absolute;border:2px solid #F97316;box-sizing:border-box;box-shadow:0 0 0 9999px rgba(0,0,0,.28);cursor:move;touch-action:none}
-#ocRect .h{position:absolute;width:16px;height:16px;background:#F97316;border:2px solid #fff;border-radius:50%;box-sizing:border-box}
-#ocRect .tl{left:-9px;top:-9px;cursor:nwse-resize}#ocRect .tr{right:-9px;top:-9px;cursor:nesw-resize}
-#ocRect .bl{left:-9px;bottom:-9px;cursor:nesw-resize}#ocRect .br{right:-9px;bottom:-9px;cursor:nwse-resize}
+#ocRect .h{position:absolute;width:20px;height:20px;touch-action:none;background:#F97316;border:2px solid #fff;border-radius:50%;box-sizing:border-box}
+#ocRect .tl{left:-11px;top:-11px;cursor:nwse-resize}#ocRect .tr{right:-11px;top:-11px;cursor:nesw-resize}
+#ocRect .bl{left:-11px;bottom:-11px;cursor:nesw-resize}#ocRect .br{right:-11px;bottom:-11px;cursor:nwse-resize}
 .oc-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .oc-tools button{flex:1;min-width:64px;padding:9px 6px;border:1px solid #D9E3F0;background:#F4F8FD;color:#13325C;border-radius:9px;font-size:13px;font-weight:600}
 .oc-tools .oc-run{background:#13325C;color:#fff;border-color:#13325C;flex:1.4}
@@ -1084,8 +1084,8 @@ function ocrRotate(d){
     return { x: Math.max(0, Math.min(b.width, t.clientX - b.left)), y: Math.max(0, Math.min(b.height, t.clientY - b.top)), w: b.width, h: b.height };
   }
   function down(e){
-    var el = e.currentTarget;
-    var mode = el.getAttribute("data-mode") || "move";
+    var el = e.target;
+    var mode = (el && el.getAttribute && el.getAttribute("data-mode")) || "move";
     var p = pos(e);
     drag = { mode: mode, sx: p.x, sy: p.y, r: { x: _ocrRect.x, y: _ocrRect.y, w: _ocrRect.w, h: _ocrRect.h }, w: p.w, h: p.h };
     e.preventDefault();
@@ -4429,7 +4429,7 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.69";
+var CUR_VER = "5.71";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
@@ -4611,6 +4611,15 @@ function doUpdate(){
   try { if (window.Android && Android.checkHot) setTimeout(function(){ Android.checkHot(); }, 1200); } catch(e){}
 
 })();
+/* 网页端注册 Service Worker：Chrome/Edge 才能出现「安装应用」 */
+try {
+  if (!window.Android && "serviceWorker" in navigator && location.protocol.indexOf("http") === 0){
+    window.addEventListener("load", function(){
+      navigator.serviceWorker.register("sw.js").catch(function(){});
+    });
+  }
+} catch(e){}
+
 </script>
 <script src="bridge.js"></script>
 
