@@ -1462,11 +1462,11 @@ var OCR_KEYS = ["K81764750988957", "5aef67b6e488957", "K81435799488957", "hellow
 function ocrCloud(key, dataUrl, ok, fail){
   var body = new URLSearchParams();
   body.append("apikey", key);
-  body.append("language", "chs");
+  body.append("language", (_ocrTarget === "calc") ? "eng" : "chs");
   body.append("OCREngine", "2");
   body.append("scale", "true");
   body.append("detectOrientation", "true");
-  body.append("isOverlayRequired", "false");
+  body.append("isOverlayRequired", "true");
   body.append("base64Image", dataUrl);
   var done = false;
   var tm = setTimeout(function(){ if (!done){ done = true; fail(new Error("网络超时")); } }, 30000);
@@ -1481,10 +1481,43 @@ function ocrCloud(key, dataUrl, ok, fail){
       return fail(new Error(msg || "服务返回错误"));
     }
     var txt = "";
-    try { txt = (j.ParsedResults || []).map(function(x){ return x.ParsedText || ""; }).join("\n").trim(); } catch(e){}
+    try {
+      var pr = (j.ParsedResults || [])[0] || {};
+      txt = ocrRebuildRows(pr) || String(pr.ParsedText || "").trim();
+      if (!txt) txt = (j.ParsedResults || []).map(function(x){ return x.ParsedText || ""; }).join("\n").trim();
+    } catch(e){}
     if (!txt) return fail(new Error("没有文字"));
     ok(txt);
   }).catch(function(e){ if (done) return; done = true; clearTimeout(tm); fail(e); });
+}
+/* 按词坐标把表格还成一行一行：名称、类别和数值回到同一行（OCR 常把各列拆开输出） */
+function ocrRebuildRows(pr){
+  try {
+    var ov = pr && (pr.TextOverlay || pr.Overlay);
+    var lines = ov && ov.Lines;
+    if (!lines || !lines.length) return "";
+    var toks = [], i, j;
+    for (i = 0; i < lines.length; i++){
+      var ws = lines[i].Words || [];
+      for (j = 0; j < ws.length; j++){
+        var t = String(ws[j].WordText || "").trim();
+        if (!t) continue;
+        toks.push({ t: t, top: Number(ws[j].Top) || 0, h: Number(ws[j].Height) || 10, l: Number(ws[j].Left) || 0 });
+      }
+    }
+    if (!toks.length) return "";
+    toks.sort(function(a, b){ return a.top - b.top || a.l - b.l; });
+    var rows = [], cur = null;
+    for (i = 0; i < toks.length; i++){
+      var it = toks[i], tol = Math.max(8, (it.h || 10) * 0.6);
+      if (!cur || Math.abs(it.top - cur.top) > tol){ cur = { top: it.top, items: [it] }; rows.push(cur); }
+      else { cur.items.push(it); if (it.top < cur.top) cur.top = it.top; }
+    }
+    return rows.map(function(r){
+      r.items.sort(function(a, b){ return a.l - b.l; });
+      return r.items.map(function(x){ return x.t; }).join(" ");
+    }).join("\n").trim();
+  } catch(e){ return ""; }
 }
 function ocrRunLocal(cv){
   ocrStatus("本地引擎识别中（首次约十几秒）…");
@@ -4975,26 +5008,45 @@ function calcNum(v){
 function calcParseVals(text){
   var lines = String(text || "").replace(/[：:]/g, " ").split(/\n+/)
     .map(function(x){ return x.trim(); }).filter(function(x){ return x.length > 0; });
+  /* 每项：key → 由严到宽的正则；skip 排除干扰行（如 … to Standby 是别的科目） */
   var KEYS = [
-    ["dev",   /dev\s*engineering|engineering/i],
-    ["soak",  /soaking|soak/i],
-    ["sb",    /\bstandby\b/i],
-    ["alarm", /\balarm\b/i],
-    ["out",   /\boutput\b|\btray\b/i]
+    ["dev",   [/dev\s*engineering/i, /^\W*engineering\b/i], /issue|standby/i],
+    ["soak",  [/soaking/i, /soak/i], null],
+    ["sb",    [/standby/i], /to\s+standby/i],
+    ["alarm", [/alarm\s*recovery/i, /alarm/i], null],
+    ["out",   [/output\s*full|tray\s*need/i, /output|tray/i], null]
   ];
   var out = {};
-  for (var i = 0; i < lines.length; i++){
-    for (var k = 0; k < KEYS.length; k++){
-      var key = KEYS[k][0];
-      if (out[key] !== undefined) continue;
-      if (!KEYS[k][1].test(lines[i])) continue;
-      var n = ocrNum(lines[i]);
-      if (!n.length && lines[i + 1]) n = ocrNum(lines[i + 1]);
-      if (n.length) out[key] = n[0];
+  function numOf(ln){
+    var n = ocrNum(ln || "");
+    return n.length ? n[0] : null;
+  }
+  for (var k = 0; k < KEYS.length; k++){
+    var key = KEYS[k][0], regs = KEYS[k][1], skip = KEYS[k][2];
+    for (var ri = 0; ri < regs.length && out[key] === undefined; ri++){
+      var cands = [], i, ln;
+      for (i = 0; i < lines.length; i++){
+        ln = lines[i];
+        if (!regs[ri].test(ln)) continue;
+        if (skip && skip.test(ln)) continue;
+        cands.push(i);
+      }
+      /* 词越多越可信：“Lot setup Standby 0.22” 胜过被截断的 “Standby 0.04” */
+      cands.sort(function(a, b){
+        var wa = lines[a].split(/\s+/).length, wb = lines[b].split(/\s+/).length;
+        return wb - wa || a - b;
+      });
+      for (var c = 0; c < cands.length && out[key] === undefined; c++){
+        var v = numOf(lines[cands[c]]);
+        if (v !== null){ out[key] = v; break; }
+        var nx = lines[cands[c] + 1];
+        if (nx && ny(nx)){ var v2 = numOf(nx); if (v2 !== null){ out[key] = v2; break; } }
+      }
     }
   }
   return out;
 }
+function ny(ln){ return !/soaking|soak|standby|alarm|output|tray|engineering/i.test(ln); }
 function calcApplyFromOcr(txt){
   var v = calcParseVals(txt);
   var got = [];
@@ -5228,8 +5280,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.06";
-var BUILD_TS = 1797070251062;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.07";
+var BUILD_TS = 1797070932558;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
