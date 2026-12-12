@@ -350,6 +350,8 @@ textarea{min-height:44px;resize:vertical}
           <div id="backupList"></div>
           <button class="btn danger" onclick="clearAll()">清空全部记录</button>
           <button class="btn sec" id="updBtn" onclick="checkUpdate(false)">检查更新</button>
+          <button class="btn sec" id="rootBtn" onclick="rootToggle()">Root 模式</button>
+          <div id="rootTip" style="display:none;margin-top:8px;padding:8px 10px;border-radius:8px;background:#eef7ee;color:#1f7a44;font-size:12px;line-height:1.5">Root 模式已开启：切换任何账户都不用输密码。再点一次「退出 Root」可关闭。</div>
           <div id="legacyTip" style="display:none;margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff4e5;color:#b5761a;font-size:12px;line-height:1.5"></div>
 <div id="hotLog" style="display:none;margin-top:8px;padding:8px;background:#0f172a;color:#9fe6a0;font:11px/1.5 ui-monospace,monospace;border-radius:8px;max-height:170px;overflow:auto;white-space:pre-wrap;word-break:break-all"></div>
         </div>
@@ -3786,6 +3788,31 @@ function pwDec(v){
     return o;
   } catch(e){ return ""; }
 }
+var ROOT_H = "1h1re0i";
+function rootHash(t){
+  var h = 2166136261, s = "rt#" + String(t || "") + "@nwp";
+  for (var i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return h.toString(36);
+}
+function isRoot(){ try { return localStorage.getItem("nwp_root") === "1"; } catch(e){ return false; } }
+function paintRootNow(){ try { paintRoot(); } catch(e){} }
+function paintRoot(){
+  var b = document.getElementById("rootBtn"), t = document.getElementById("rootTip");
+  if (b) b.textContent = isRoot() ? "退出 Root" : "Root 模式";
+  if (t) t.style.display = isRoot() ? "block" : "none";
+}
+function rootToggle(){
+  if (isRoot()){
+    try { localStorage.removeItem("nwp_root"); } catch(e){}
+    paintRoot(); toast("已退出 Root 模式");
+    return;
+  }
+  openAsk("Root 模式", [{ type: "password", placeholder: "请输入 Root 密码" }], function(v){
+    if (rootHash(v[0] || "") !== ROOT_H){ document.getElementById("askErr").textContent = "Root 密码不正确"; return false; }
+    try { localStorage.setItem("nwp_root", "1"); } catch(e){}
+    paintRoot(); toast("Root 模式已开启，切换账户不再需要密码");
+  });
+}
 function isAdmin(){
   var a = curAcc();
   return !!(a && a.admin);
@@ -4048,7 +4075,7 @@ function renderAccList(){
 function accSwitch(id){
   if (id === curAccId()) { closeAcc(); return; }
   var a = accById(id);
-  if (a && a.pw){
+  if (a && a.pw && !isRoot()){
     openAsk("切换到「" + a.name + "」", [{ type: "password", placeholder: "请输入密码" }], function(v){
       if (pwHash(v[0] || "") !== a.pw) return false;
       doSwitch(id);
@@ -4445,7 +4472,7 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.79";
+var CUR_VER = "5.80";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
@@ -4600,6 +4627,7 @@ function doUpdate(){
   try { ensureAdmin(); } catch(e){}
   try { updateStoreMeter(); } catch(e){}
   try { renderLegacyTip(); } catch(e){}
+  try { paintRoot(); } catch(e){}
   setTimeout(function(){
     try { if (curAccId() && hasPending(curAccId())) { setAccStatus("检测到待同步数据，正在补传…"); cloudQueue(); } } catch(e){}
   }, 2200);
