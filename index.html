@@ -304,28 +304,29 @@ textarea{min-height:44px;resize:vertical}
 #rkScale{color:#5a6b80}
 </style>
 <style id="vtab-css">
-.vwrap{width:100%;background:#fff;border-radius:10px;overflow-x:auto;box-shadow:0 2px 10px rgba(16,42,74,.06)}
-.vwrap table.vtab{min-width:0;table-layout:fixed}
-.vwrap table.vtab th{padding:7px 3px;font-size:10.5px}
-.vwrap table.vtab th i{font-size:8.5px;line-height:1.2}
-.vwrap table.vtab td{padding:9px 3px;font-size:11.5px}
-.vwrap table.vtab td:first-child{padding-left:8px;font-size:11px}
-.vscroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-.vcard{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(16,42,74,.06);margin:0 0 10px;overflow:hidden}
-.vcard-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid #E6ECF4;font-size:13.5px;font-weight:700;color:#12233d}
-.vcard-head span:last-child{font-size:11.5px;font-weight:400;color:#7C8DA6}
-.vcard .vscroll table.vtab{min-width:0;table-layout:fixed}
-.vcard .vscroll table.vtab th{padding:7px 3px;font-size:10.5px}
-.vcard .vscroll table.vtab th i{font-size:8.5px;line-height:1.2}
-.vcard .vscroll table.vtab td{padding:9px 3px;font-size:11.5px}
-.vcard .vscroll table.vtab td:first-child{padding-left:8px;font-size:11px}
-.vcard .empty{padding:16px 12px}
-table.vtab{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
-table.vtab th{background:#13325C;color:#fff;font-weight:700;padding:8px 5px;font-size:11.5px;line-height:1.3}
-table.vtab th i{font-style:normal;font-weight:400;font-size:9.5px;opacity:.82;letter-spacing:.1px}
-table.vtab td{padding:9px 5px;border-bottom:1px solid #D3DEEB;text-align:center;color:#0E1E38;font-size:12.5px}
-table.vtab td:first-child{text-align:left;padding-left:12px;font-variant-numeric:tabular-nums}
-table.vtab tbody tr:nth-child(even){background:#F5F8FC}
+.vwrap{width:100%;background:#fff;border-radius:10px;overflow-x:auto;box-shadow:0 2px 10px rgba(16,42,74,.06);padding-bottom:8px}
+.vtitle{background:#FCE4B6;color:#1F3864;font-weight:700;font-size:15px;text-align:center;padding:8px 10px;margin:0 8px;border:1px solid #9AA8BC;border-bottom:none}
+.vmeta{font-size:11px;color:#6b7a90;text-align:right;padding:4px 10px 6px}
+table.vtab{width:100%;border-collapse:collapse;font-size:12px;background:#fff;min-width:0;table-layout:fixed;margin:0 8px;width:calc(100% - 16px)}
+table.vtab th{background:#4472C4;color:#fff;font-weight:700;padding:7px 3px;font-size:10.5px;line-height:1.3;border:1px solid #9AA8BC}
+table.vtab th i{font-style:normal;font-weight:400;font-size:8.5px;opacity:.9;letter-spacing:.1px}
+table.vtab td{padding:8px 3px;border:1px solid #D6DEEA;text-align:center;color:#1B2A44;font-size:11.5px}
+table.vtab td:first-child{padding-left:6px;text-align:left;font-size:11px;font-variant-numeric:tabular-nums}
+/* 历史：数值记录（与实作分组卡同风格） */
+.vcard{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(16,42,74,.06);margin:0 0 10px;padding:0 14px 6px}
+.vcard-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 0 2px}
+.vcard-head .vt{font-size:15px;font-weight:700;color:#12233d}
+.vcard-head .vt .sec{font-size:13px;font-weight:400;color:#5a6b80;margin-left:6px}
+.vcard-head > span:last-child{font-size:11.5px;color:#7C8DA6}
+.vcard .empty{padding:14px 0}
+.vmini-head{display:grid;grid-template-columns:52px repeat(4,1fr);gap:5px;font-size:10.5px;color:#8a99ab;padding:8px 0 5px;border-bottom:1px solid #E3EBF5;align-items:end}
+.vmini-head span{text-align:center}
+.vmini-head span:first-child{text-align:left}
+.vmini-head i{display:block;font-style:normal;font-size:8px;line-height:1.15;color:#aab6c6;margin-top:1px}
+.vmini-row{display:grid;grid-template-columns:52px repeat(4,1fr);gap:5px;font-size:12.5px;padding:7px 0;border-bottom:1px solid #F0F4F9;color:#12233d}
+.vmini-row:last-child{border-bottom:none}
+.vmini-row span{text-align:center;font-variant-numeric:tabular-nums}
+.vmini-row span:first-child{text-align:left;font-size:11.5px;color:#5a6b80}
 </style>
 </head>
 <body>
@@ -397,7 +398,7 @@ table.vtab tbody tr:nth-child(even){background:#F5F8FC}
           <label>基数（100 − Eng − Non）<input id="calcBase" type="text" readonly placeholder="—"></label>
         </div>
         <div class="ci">
-          <div class="ci-t">零件浸泡<em>Parts are soaking</em></div>
+          <div class="ci-t">预热等待<em>Parts are soaking</em></div>
           <div class="ci-row"><input id="calcSoak" type="number" inputmode="decimal" placeholder="填写数值" oninput="calcTouchEdit()"><input id="calcSoakPct" type="text" readonly placeholder="折算结果"></div>
         </div>
         <div class="ci">
@@ -420,8 +421,8 @@ table.vtab tbody tr:nth-child(even){background:#F5F8FC}
     <section id="panel-history">
       <div class="hist-bar"><span id="histCount">共 0 条记录</span><button onclick="openTrash()">回收箱 <b id="trashCount">0</b></button></div>
       <div class="vcard">
-        <div class="vcard-head"><span>数值记录</span><span id="calcHistN">0 天</span></div>
-        <div class="vscroll" id="calcHistWrap"><div class="empty">暂无记录，请到「计算」页填写</div></div>
+        <div class="vcard-head"><span class="vt">数值记录<span class="sec" id="calcHistRange"></span></span><span id="calcHistN">0 天</span></div>
+        <div id="calcHistWrap"><div class="empty">暂无记录，请到「计算」页填写</div></div>
       </div>
       <div class="group-card" id="historyWrap"><div class="empty">暂无记录</div></div>
       <div class="wrap" id="ledgerBody" style="display:none"><div id="tableWrap"></div></div>
@@ -438,6 +439,11 @@ table.vtab tbody tr:nth-child(even){background:#F5F8FC}
         <button onclick="downloadExcelXlsx()">下载 Excel</button>
         <button class="sec" onclick="shareExcelXlsx()">转发</button>
         <button class="sec" onclick="generateImage()">生成图片</button>
+      </div>
+      <div id="valRange" style="display:none;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <label style="flex:1 1 44%;font-size:12px;color:#5a6b80">开始日期<input id="valFrom" type="date" style="width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:13px" onchange="renderReportPanel()"></label>
+        <label style="flex:1 1 44%;font-size:12px;color:#5a6b80">结束日期<input id="valTo" type="date" style="width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:13px" onchange="renderReportPanel()"></label>
+        <button onclick="clearValRange()" style="flex:1 1 38%;padding:10px;border-radius:8px;border:1px solid var(--main);background:#fff;color:var(--main);font-size:13px;font-weight:600">清除日期</button>
       </div>
       <div id="offRange" style="display:none;flex-wrap:wrap;gap:8px;margin-bottom:10px">
         <label style="flex:1 1 44%;font-size:12px;color:#5a6b80">开始日期<input id="offFrom" type="date" style="width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:13px"></label>
@@ -2431,83 +2437,93 @@ function buildReportHTMLOfficial(rep){
 /* 数值表预览图：横排数值名、竖排日期，格子为计算后的百分比 */
 function generateValueImage(){
   try {
-    var ds = calcDatesDesc();
-    if (!ds.length) { alert("暂无数值，请先到「计算」页填写"); return; }
-    var all = calcStoreAll();
+    var ds = calcDatesInRange(), all = calcStoreAll();
+    if (!calcDatesDesc().length) { alert("暂无数值，请先到「计算」页填写"); return; }
+    if (!ds.length) { alert("所选日期范围内没有数值"); return; }
 
-    var W = 620, H = 877, dpr = 2, MARGIN = 26;
+    var W = 620, dpr = 2, MARGIN = 26;
     var TW = W - MARGIN * 2;
-    var TITLE_H = 84, HEAD_H = 42, ROW_H = 27, FOOT_H = 34;
-    var navy = "#13325C", headTxt = "#FFFFFF", grid = "#D3DEEB", ink = "#0E1E38", gray = "#7C8DA6", zebra = "#F5F8FC";
-    var cw = [TW * 0.215, TW * 0.185, TW * 0.185, TW * 0.2, TW * 0.215];
+    var TITLE_H = 34, HEAD_H = 38, ROW_H = 28, FOOT_H = 30;
+    var pal = offPalette(dpr);
+    var ink = pal.ink, grid = pal.grid, navy = "#1F3864";
 
-    var per = Math.max(1, Math.floor((H - MARGIN - TITLE_H - HEAD_H - FOOT_H - MARGIN) / ROW_H));
+    var cw = [TW * 0.20, TW * 0.195, TW * 0.175, TW * 0.195, TW * 0.235];
+    var xs = [MARGIN];
+    for (var ci = 0; ci < cw.length; ci++) xs.push(xs[ci] + cw[ci]);
+
+    var per = Math.max(1, Math.floor((877 - 18 - TITLE_H - HEAD_H - FOOT_H - MARGIN) / ROW_H));
     var pages = [];
     for (var i = 0; i < ds.length; i += per) pages.push(ds.slice(i, i + per));
-    /* 只有一页时按内容裁高，避免大片空白 */
-    if (pages.length === 1) H = MARGIN + TITLE_H + HEAD_H + ds.length * ROW_H + FOOT_H + MARGIN;
+    var H = 877;
 
     lastCanvases = []; lastImgUrls = [];
 
     pages.forEach(function(chunk, pIdx){
+      var hh = H;
+      if (pages.length === 1) hh = 18 + TITLE_H + HEAD_H + chunk.length * ROW_H + FOOT_H + MARGIN;
       var canvas = document.createElement("canvas");
-      canvas.width = W * dpr; canvas.height = H * dpr;
+      canvas.width = W * dpr; canvas.height = hh * dpr;
       var ctx = canvas.getContext("2d");
       ctx.scale(dpr, dpr);
-      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, hh);
 
-      function font(w, sz){ return w + " " + sz + "px 'PingFang SC','Microsoft YaHei',sans-serif"; }
-      function text(t, x, y, align, f, fill){
-        ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.font = f; ctx.fillStyle = fill;
-        ctx.fillText(t, x, y);
+      function f(w, sz){ return w + " " + sz + "px 'PingFang SC','Microsoft YaHei',sans-serif"; }
+      function txt(t, x, y, align, font, fill, maxW){
+        ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.font = font; ctx.fillStyle = fill;
+        if (maxW && maxW > 0) ctx.fillText(t, x, y, maxW); else ctx.fillText(t, x, y);
       }
       var DP = 1 / dpr;
       function sn(v){ return (Math.round(v * dpr - 0.5) + 0.5) / dpr; }
-      function hline(x1, x2, y, c){ ctx.strokeStyle = c; ctx.lineWidth = DP; ctx.beginPath(); ctx.moveTo(x1, sn(y)); ctx.lineTo(x2, sn(y)); ctx.stroke(); }
-      function vline(x, y1, y2, c){ ctx.strokeStyle = c; ctx.lineWidth = DP; ctx.beginPath(); ctx.moveTo(sn(x), y1); ctx.lineTo(sn(x), y2); ctx.stroke(); }
+      function hl(x1, x2, y, c, w){ ctx.strokeStyle = c; ctx.lineWidth = w || DP; ctx.beginPath(); ctx.moveTo(x1, sn(y)); ctx.lineTo(x2, sn(y)); ctx.stroke(); }
+      function vl(x, y1, y2, c){ ctx.strokeStyle = c; ctx.lineWidth = DP; ctx.beginPath(); ctx.moveTo(sn(x), y1); ctx.lineTo(sn(x), y2); ctx.stroke(); }
 
-      /* 标题 */
-      text("数值折算", MARGIN, 30, "left", font("700", 20), ink);
-      text("VALUE CONVERSION", MARGIN, 52, "left", font("400", 9), gray);
-      text("共 " + ds.length + " 天", W - MARGIN, 24, "right", font("400", 9.5), "#46556E");
-      text(ds[ds.length - 1] + " – " + ds[0], W - MARGIN, 40, "right", font("400", 9.5), "#46556E");
+      var y = 18;
+      /* 标题条：官方版表头 */
+      ctx.fillStyle = pal.titleBg; ctx.fillRect(MARGIN, y, TW, TITLE_H);
+      txt(offTitle(), MARGIN + TW / 2, y + TITLE_H / 2 + 0.5, "center", f("700", 15), navy, TW - 16);
+      y += TITLE_H;
 
-      var top = MARGIN + TITLE_H - 26;
       /* 表头 */
-      ctx.fillStyle = navy; ctx.fillRect(MARGIN, top, TW, HEAD_H);
-      var xs = [MARGIN];
-      for (var ci = 0; ci < cw.length; ci++) xs.push(xs[ci] + cw[ci]);
-      text("日期", xs[0] + 9, top + HEAD_H / 2 - 5, "left", font("700", 10.5), headTxt);
-      text("Date", xs[0] + 9, top + HEAD_H / 2 + 7, "left", font("400", 8), "#C9D6E8");
+      ctx.fillStyle = pal.headBg; ctx.fillRect(MARGIN, y, TW, HEAD_H);
+      txt("日期", (xs[0] + xs[1]) / 2, y + HEAD_H / 2 + 1, "center", f("700", 10.5), "#FFFFFF", cw[0] - 4);
       for (var hi = 0; hi < CALC_ITEMS.length; hi++){
         var cxh = (xs[hi+1] + xs[hi+2]) / 2;
-        text(CALC_ITEMS[hi].cn, cxh, top + HEAD_H / 2 - 6, "center", font("700", 10.5), headTxt);
-        text(CALC_ITEMS[hi].en, cxh, top + HEAD_H / 2 + 7, "center", font("400", 7.6), "#C9D6E8");
+        txt(CALC_ITEMS[hi].cn, cxh, y + HEAD_H / 2 - 6, "center", f("700", 10.5), "#FFFFFF", cw[hi+1] - 4);
+        txt(CALC_ITEMS[hi].en, cxh, y + HEAD_H / 2 + 7, "center", f("400", 7.6), "#D8E3F5", cw[hi+1] - 4);
       }
+      y += HEAD_H;
 
       /* 数据行 */
-      var y = top + HEAD_H;
-      chunk.forEach(function(d, ri){
-        if (ri % 2 === 1) { ctx.fillStyle = zebra; ctx.fillRect(MARGIN, y, TW, ROW_H); }
+      chunk.forEach(function(d){
         var rec = all[d] || {};
         var b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
-        text(d, xs[0] + 10, y + ROW_H / 2, "left", font("400", 11.5), ink);
+        txt(d, (xs[0] + xs[1]) / 2, y + ROW_H / 2 + 0.5, "center", f("400", 11), ink, cw[0] - 4);
         for (var vi = 0; vi < CALC_ITEMS.length; vi++){
-          text(calcPct(rec[CALC_ITEMS[vi].k], base) || "—", (xs[vi+1] + xs[vi+2]) / 2, y + ROW_H / 2, "center", font("400", 12), ink);
+          txt(calcPct(rec[CALC_ITEMS[vi].k], base) || "—", (xs[vi+1] + xs[vi+2]) / 2, y + ROW_H / 2 + 0.5, "center", f("400", 12), ink, cw[vi+1] - 4);
         }
+        hl(MARGIN, MARGIN + TW, y + ROW_H, "#D6DEEA");
         y += ROW_H;
-        hline(MARGIN, MARGIN + TW, y, grid);
       });
-      /* 边框 */
-      hline(MARGIN, MARGIN + TW, top, grid);
-      for (var gi = 0; gi < xs.length; gi++) vline(xs[gi], top, y, grid);
-      hline(MARGIN, MARGIN + TW, top + HEAD_H, grid);
+
+      /* 网格 */
+      for (var gi = 0; gi < xs.length; gi++) vl(xs[gi], 18, y, grid);
+      hl(MARGIN, MARGIN + TW, 18, grid, 1.5 / dpr);
+      hl(MARGIN, MARGIN + TW, 18 + TITLE_H + HEAD_H, grid);
+      hl(MARGIN, MARGIN + TW, y, grid, 1.5 / dpr);
+      /* 标题条压在网格之上（整体通栏，不切竖线） */
+      ctx.fillStyle = pal.titleBg; ctx.fillRect(MARGIN, 18, TW, TITLE_H);
+      txt(offTitle(), MARGIN + TW / 2, 18 + TITLE_H / 2 + 0.5, "center", f("700", 15), navy, TW - 16);
+      vl(MARGIN, 18, 18 + TITLE_H, grid);
+      vl(MARGIN + TW, 18, 18 + TITLE_H, grid);
+      hl(MARGIN, MARGIN + TW, 18, grid, 1.5 / dpr);
+      hl(MARGIN, MARGIN + TW, 18 + TITLE_H, grid);
 
       /* 页脚 */
       var n = new Date();
       function p2(x){ return String(x).padStart(2, "0"); }
-      text("公式：填写数值 ÷ 基数 × 100　基数 = 100 − Eng − Non", MARGIN, H - 26, "left", font("400", 8.5), gray);
-      text(p2(n.getHours()) + ":" + p2(n.getMinutes()) + (pages.length > 1 ? ("　第 " + (pIdx + 1) + " / " + pages.length + " 页") : ""), W - MARGIN, H - 26, "right", font("400", 8.5), gray);
+      txt("公式：填写数值 ÷ 基数 × 100　基数 = 100 − Eng − Non", MARGIN, hh - 24, "left", f("400", 8.5), pal.mauve);
+      txt("共 " + ds.length + " 天 " + ds[ds.length-1] + " – " + ds[0] + (pages.length > 1 ? ("　第 " + (pIdx+1) + "/" + pages.length + " 页") : ""),
+          W - MARGIN, hh - 24, "right", f("400", 8.5), pal.mauve);
 
       lastCanvases.push(canvas);
       lastImgUrls.push(canvas.toDataURL("image/png"));
@@ -4594,8 +4610,24 @@ function restoreBackup(){
 
 /* ===== 数值折算：基数 = 100 − Eng − Non（按日期取录入数据）===== */
 var CALC_KEY_BASE = "nwp_calcvals";
+function valRangeVal(){
+  var f = document.getElementById("valFrom"), t = document.getElementById("valTo");
+  return { from: (f && f.value) || "", to: (t && t.value) || "" };
+}
+function clearValRange(){
+  var f = document.getElementById("valFrom"), t = document.getElementById("valTo");
+  if (f) f.value = ""; if (t) t.value = "";
+  try { renderReportPanel(); } catch(e){}
+  try { toast("已清除日期范围"); } catch(e){}
+}
+function calcDatesInRange(){
+  var rg = valRangeVal();
+  return calcDatesDesc().filter(function(d){
+    return (!rg.from || d >= rg.from) && (!rg.to || d <= rg.to);
+  });
+}
 var CALC_ITEMS = [
-  { k: "soak",  cn: "零件浸泡",   en: "Parts are soaking" },
+  { k: "soak",  cn: "预热等待",   en: "Parts are soaking" },
   { k: "sb",    cn: "待机",       en: "Standby" },
   { k: "alarm", cn: "报警恢复",   en: "Alarm recovery" },
   { k: "out",   cn: "满料/需托盘", en: "Output full / Tray needed" }
@@ -4757,6 +4789,8 @@ function paintRepMode(){
   if (d) { d.style.background = REP_MODE === "val" ? "#13325C" : "#fff"; d.style.color = REP_MODE === "val" ? "#fff" : "#13325C"; }
   var rg = document.getElementById("offRange");
   if (rg) rg.style.display = REP_MODE === "off" ? "flex" : "none";
+  var vr = document.getElementById("valRange");
+  if (vr) vr.style.display = REP_MODE === "val" ? "flex" : "none";
 }
 function renderReportPanel(){
   var el=document.getElementById('tableReportWrap');
@@ -4772,27 +4806,33 @@ function renderCalcHist(){
   if (!wrap) return;
   var ds = calcDatesDesc(), all = calcStoreAll();
   var nit = document.getElementById('calcHistN');
+  var rng = document.getElementById('calcHistRange');
   if (nit) nit.textContent = ds.length + ' 天';
+  if (rng) rng.textContent = ds.length ? (fmtMD(ds[ds.length-1]) + '–' + fmtMD(ds[0])) : '';
   if (!ds.length) { wrap.innerHTML = '<div class="empty">暂无记录，请到「计算」页填写</div>'; return; }
+  var head = '<div class="vmini-head"><span>日期</span>' + CALC_ITEMS.map(function(it){
+    return '<span>' + it.cn + '<i>' + it.en + '</i></span>';
+  }).join('') + '</div>';
   var rows = ds.map(function(d){
     var rec = all[d] || {};
     var b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
-    return '<tr><td>' + esc(d) + '</td>' + CALC_ITEMS.map(function(it){
-      return '<td>' + (calcPct(rec[it.k], base) || '—') + '</td>';
-    }).join('') + '</tr>';
+    return '<div class="vmini-row"><span>' + esc(fmtMD(d)) + '</span>' + CALC_ITEMS.map(function(it){
+      return '<span>' + (calcPct(rec[it.k], base) || '—') + '</span>';
+    }).join('') + '</div>';
   }).join('');
-  wrap.innerHTML = '<table class="vtab"><thead><tr><th>日期</th>' + CALC_ITEMS.map(function(it){
-    return '<th>' + it.cn + '<br><i>' + it.en + '</i></th>';
-  }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table>';
+  wrap.innerHTML = head + rows;
 }
 function buildValueTableHTML(){
-  var ds = calcDatesDesc();
-  if (!ds.length) return '<div class="empty">暂无数值，请到「计算」页填写</div>';
-  var h = '<table class="vtab"><thead><tr><th>日期</th>' + CALC_ITEMS.map(function(it){
+  var ds = calcDatesInRange(), all = calcStoreAll();
+  if (!calcDatesDesc().length) return '<div class="empty">暂无数值，请到「计算」页填写</div>';
+  if (!ds.length) return '<div class="empty">所选日期范围内没有数值</div>';
+  var h = '<div class="vtitle">' + esc(offTitle()) + '</div>';
+  h += '<div class="vmeta">共 ' + ds.length + ' 天　' + ds[ds.length-1] + ' – ' + ds[0] + '</div>';
+  h += '<table class="vtab"><thead><tr><th>日期</th>' + CALC_ITEMS.map(function(it){
     return '<th>' + it.cn + '<br><i>' + it.en + '</i></th>';
   }).join('') + '</tr></thead><tbody>';
   ds.forEach(function(d){
-    var rec = calcStoreAll()[d] || {};
+    var rec = all[d] || {};
     var b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
     h += '<tr><td>' + esc(d) + '</td>' + CALC_ITEMS.map(function(it){
       return '<td>' + (calcPct(rec[it.k], base) || '—') + '</td>';
@@ -4889,8 +4929,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.85";
-var BUILD_TS = 1797063589791;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "5.86";
+var BUILD_TS = 1797064408147;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
