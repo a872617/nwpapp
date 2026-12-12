@@ -1416,7 +1416,12 @@ function ocrPrepare(mode){
   var pct = ocrRectPct();
   var sx = Math.round(cv.width * pct.x / 100), sy = Math.round(cv.height * pct.y / 100);
   var sw = Math.max(20, Math.round(cv.width * pct.w / 100)), sh = Math.max(20, Math.round(cv.height * pct.h / 100));
-  var target = Math.min(2100, Math.max(1000, sw));
+  /* 拍照常带大片黑边：按行亮度自动裁掉上下暗区 */
+  var tr = ocrTrimDark(cv, sx, sy, sw, sh);
+  if (tr){
+    sy = sy + Math.round(sh * tr.t); sh = Math.round(sh * (tr.b - tr.t));
+  }
+  var target = (sw < 1200) ? 1800 : Math.min(2100, Math.max(1000, sw));
   var k = target / sw;
   var ow = Math.round(sw * k), oh = Math.round(sh * k);
   var out = document.createElement("canvas"); out.width = ow; out.height = oh;
@@ -1426,6 +1431,30 @@ function ocrPrepare(mode){
   c.drawImage(cv, sx, sy, sw, sh, 0, 0, ow, oh);
   if (mode === "bin" || mode === "gray") ocrEnhance(c, ow, oh, mode === "bin");
   return out;
+}
+function ocrTrimDark(cv, sx, sy, sw, sh){
+  try {
+    var W = 220, H = Math.max(60, Math.round(220 * sh / sw));
+    var sm = document.createElement("canvas"); sm.width = W; sm.height = H;
+    var c = sm.getContext("2d");
+    c.drawImage(cv, sx, sy, sw, sh, 0, 0, W, H);
+    var d = c.getImageData(0, 0, W, H).data, rows = new Float32Array(H), x, y;
+    for (y = 0; y < H; y++){
+      var s = 0;
+      for (x = 0; x < W; x++){
+        var i = (y * W + x) * 4;
+        s += d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+      }
+      rows[y] = s / W;
+    }
+    var top = 0, bot = H - 1;
+    while (top < H * 0.45 && rows[top] < 45) top++;
+    while (bot > H * 0.55 && rows[bot] < 45) bot--;
+    if (bot - top < H * 0.5) return null;
+    var t = top / H, b = (bot + 1) / H;
+    if (t < 0.03 && b > 0.97) return null;
+    return { t: t, b: b };
+  } catch(e){ return null; }
 }
 /* 灰度 + 分位拉伸（去掉反光/灰底），bin 时再按 Otsu 阈值二值化 */
 function ocrEnhance(c, ow, oh, bin){
@@ -1479,9 +1508,32 @@ function loadTesseract(cb, err){
 }
 function ocrStatus(t){ var el = document.getElementById("ocrStatus"); if (el) el.textContent = t; }
 function ocrFinish(txt){
+  txt = ocrCleanText(txt);
   document.getElementById("ocrText").value = txt;
+  if (_ocrTarget === "calc"){
+    var v = calcParseVals(txt), got = [];
+    if (v.dev !== undefined) got.push("Dev Engineering " + v.dev);
+    if (v.soak !== undefined) got.push("Soaking " + v.soak);
+    if (v.sb !== undefined) got.push("Standby " + v.sb);
+    if (v.alarm !== undefined) got.push("Alarm " + v.alarm);
+    if (v.out !== undefined) got.push("Output " + v.out);
+    var nLine = txt.split(/\n+/).filter(function(x){ return x.trim().length > 0; }).length;
+    var tip = (nLine < 6 && got.length < 3) ? "　图片太小或太糊，建议直接拍照（别用截图），或把数值列框小一点" : "";
+    ocrStatus(got.length ? ("识别到：" + got.join(" ｜ ") + "，核对无误点“填入计算页”" + tip)
+      : ("没认出数值" + (tip || "，可点“放大”或重框数值列后再识别")));
+    return;
+  }
   var p = parseOcrRow(txt);
   ocrStatus(p.summary || "识别完成，可手动修正文字后点“填入表单”");
+}
+/* 英文表格识别结果只保留 ASCII，避免反光/黑块被读成阿拉伯文、韩文 */
+function ocrCleanText(t){
+  var s = String(t || "");
+  if (_ocrTarget === "calc"){
+    return s.replace(/[^\x09\x0A\x0D\x20-\x7E]/g, " ")
+      .replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  }
+  return s;
 }
 var OCR_KEYS = ["K81764750988957", "5aef67b6e488957", "K81435799488957", "helloworld"];
 function ocrCloud(key, dataUrl, ok, fail){
@@ -1584,7 +1636,8 @@ function ocrJpeg(cv){
 /* 两版图：二值版（表格文字最清楚）优先，彩色版兜底补缺项 */
 function ocrRun(){
   if (!_ocrImg){ toast("先选一张图片"); return; }
-  var binUrl = ocrJpeg(ocrPrepare("bin"));
+  /* 主用灰度增强（对拍屏/截图都稳），彩色原图兜底；不做硬二值，避免深色背景整片变黑 */
+  var binUrl = ocrJpeg(ocrPrepare("gray"));
   var colUrl = ocrJpeg(ocrPrepare("color"));
   if (!binUrl){ ocrRunLocal(ocrPrepare("bin")); return; }
   var keys = OCR_KEYS.slice();
@@ -1601,12 +1654,12 @@ function ocrRun(){
     }
     next();
   }
-  ocrStatus("正在识别…（二值增强）");
+  ocrStatus("正在识别…");
   run(binUrl, function(t1){
     var v1 = calcParseVals(t1);
     var lack = (v1.dev === undefined || v1.sb === undefined);
     if (!lack || !colUrl){ ocrFinish(t1); return; }
-    ocrStatus("正在识别…（彩色原图复核）");
+    ocrStatus("正在识别…（原图复核）");
     run(colUrl, function(t2){
       var v2 = calcParseVals(t2);
       var add = [];
@@ -1618,7 +1671,7 @@ function ocrRun(){
     }, function(){ ocrFinish(t1); });
   }, function(){
     if (!colUrl){ ocrRunLocal(ocrPrepare("bin")); return; }
-    ocrStatus("正在识别…（彩色原图）");
+    ocrStatus("正在识别…（原图）");
     run(colUrl, function(t2){ ocrFinish(t2); }, function(){ ocrRunLocal(ocrPrepare("bin")); });
   });
 }
@@ -5111,6 +5164,12 @@ function calcParseVals(text){
     ["out",   [/output\s*full|tray\s*need/i, /output|tray/i], null]
   ];
   var out = {};
+  function scoreLine(ln){
+    var sc = 0;
+    if (/\b(downtime|engineering|lot\s*setup|operator\s*assist|temp\/conversion|tester\s*idle|testing)\b/i.test(ln)) sc += 3;
+    if (/\bsub\s*total\b/i.test(ln)) sc -= 5;
+    return sc;
+  }
   function fixNum(raw){
     /* “035” / “061” 是丢了小数点的 0.35 / 0.61 */
     var t = String(raw).replace(/^0(\d{2})$/, "0.$1");
@@ -5118,9 +5177,12 @@ function calcParseVals(text){
     return isFinite(v) ? v : null;
   }
   function numOf(ln){
-    var m = String(ln || "").replace(/[，,]/g, ".").match(/\d+(?:\.\d+)?/g);
+    var t = String(ln || "").replace(/[，,]/g, ".").replace(/(\d)\s*[:：]\s*(\d)/g, "$1.$2");
+    var m = t.match(/\d+(?:\.\d+)?/g);
     if (!m) return null;
-    return fixNum(m[m.length - 1]);
+    var v = fixNum(m[m.length - 1]);
+    if (v === null) return null;
+    return Math.abs(v) < 1000 ? Math.round(v * 100) / 100 : v;   /* 0.881 → 0.88 */
   }
   for (var k = 0; k < KEYS.length; k++){
     var key = KEYS[k][0], regs = KEYS[k][1], skip = KEYS[k][2];
@@ -5130,12 +5192,16 @@ function calcParseVals(text){
         ln = lines[i];
         if (!regs[ri].test(ln)) continue;
         if (skip && skip.test(ln)) continue;
+        /* “Unscheduled Down to / Standby 0.01” 是上一条科目的续行，不是待机项 */
+        if (/^standby\b/i.test(ln) && i > 0 && /\bto\s*$/i.test(lines[i - 1])) continue;
         cands.push(i);
       }
-      /* 词越多越可信：“Lot setup Standby 0.22” 胜过被截断的 “Standby 0.04” */
+      /* 带类别前缀的最可信：“Lot setup Standby 0.22” 胜过 “Standby 0.01”；词多的次之 */
       cands.sort(function(a, b){
-        var wa = lines[a].split(/\s+/).length, wb = lines[b].split(/\s+/).length;
-        return wb - wa || a - b;
+        var wa = scoreLine(lines[a]), wb = scoreLine(lines[b]);
+        if (wb !== wa) return wb - wa;
+        var na = lines[a].split(/\s+/).length, nb = lines[b].split(/\s+/).length;
+        return nb - na || a - b;
       });
       for (var c = 0; c < cands.length && out[key] === undefined; c++){
         var v = numOf(lines[cands[c]]);
@@ -5163,9 +5229,12 @@ function calcSubtotalFix(lines, out){
     return isFinite(v) ? v : null;
   }
   function numOf(ln){
-    var m = String(ln || "").replace(/[，,]/g, ".").match(/\d+(?:\.\d+)?/g);
+    var t = String(ln || "").replace(/[，,]/g, ".").replace(/(\d)\s*[:：]\s*(\d)/g, "$1.$2");
+    var m = t.match(/\d+(?:\.\d+)?/g);
     if (!m) return null;
-    return fixNum(m[m.length - 1]);
+    var v = fixNum(m[m.length - 1]);
+    if (v === null) return null;
+    return Math.abs(v) < 1000 ? Math.round(v * 100) / 100 : v;   /* 0.881 → 0.88 */
   }
   function keyOf(ln){
     for (var k = 0; k < KEYS.length; k++){
@@ -5454,8 +5523,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.12";
-var BUILD_TS = 1797073645713;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.13";
+var BUILD_TS = 1797074657412;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
