@@ -40,6 +40,17 @@ main.content{padding:10px 14px}
 
 /* 录入卡片 */
 .form-card{background:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 2px 10px rgba(19,50,92,.08)}
+.ocr-btn{border:1px solid #D9E3F0;background:#F4F8FD;color:#13325C;font-size:12px;font-weight:600;border-radius:999px;padding:5px 11px;cursor:pointer}
+#ocrModal{position:fixed;inset:0;background:rgba(10,20,35,.55);display:none;z-index:320;padding:14px;overflow:auto}
+#ocrModal .oc-card{background:#fff;border-radius:14px;max-width:480px;margin:24px auto;padding:14px}
+#ocrModal h3{font-size:16px;color:#12233d;margin:0 0 8px}
+#ocrModal .oc-img{max-height:180px;border-radius:10px;border:1px solid #E3EBF5;display:block;margin:0 auto 10px;object-fit:contain}
+#ocrModal .oc-st{font-size:12.5px;color:#5a6b80;margin-bottom:8px;min-height:18px}
+#ocrModal textarea{min-height:110px;font-size:13px;line-height:1.5}
+#ocrModal .oc-row{display:flex;gap:8px;margin-top:10px}
+#ocrModal .oc-row button{flex:1;padding:11px;border-radius:10px;font-size:14px;font-weight:600;border:0}
+#ocrModal .oc-cancel{background:#F2F6FB;color:#5a6b80}
+#ocrModal .oc-ok{background:#F97316;color:#fff}
 .fc-edit-tag{font-size:11px;font-weight:600;color:#E8622C;background:#FFF1E9;border-radius:6px;padding:1px 7px;margin-left:8px;vertical-align:middle}
 .fc-head{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:700;color:var(--ink);margin-bottom:6px}
 .fc-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px}
@@ -291,7 +302,7 @@ textarea{min-height:44px;resize:vertical}
 
     <section id="panel-input" hidden>
       <div class="form-card">
-        <div class="fc-head">当前录入</div>
+        <div class="fc-head"><span>当前录入</span><button type="button" class="ocr-btn" onclick="ocrPick()">识图填表</button></div>
         <label class="wide" style="margin-top:0">标题（官方版表头）<input id="repTitle" type="text" placeholder="例如：PS 800" oninput="saveRepTitle(this.value)"></label>
         <div class="fc-grid" style="margin-top:7px">
           <label>日期<input id="date" type="date"></label>
@@ -366,6 +377,7 @@ textarea{min-height:44px;resize:vertical}
 </nav>
 
 <input id="importFile" type="file" accept=".json,application/json" style="display:none" onchange="importDataFile(this)">
+<input id="ocrFile" type="file" accept="image/*" style="display:none" onchange="ocrStart(this)">
 
 <div id="trashModal">
   <div class="tm-box">
@@ -964,6 +976,126 @@ function askRemarkOver(len){
     window.__rmForce = true;
     addRecord();
   };
+}
+
+/* ===== 识图填表（Tesseract 中文识别） ===== */
+var _ocrFile = null, _ocrBusy = false;
+function ocrPick(){
+  if (!guardDefaultAcc()) return;
+  var el = document.getElementById("ocrFile");
+  if (el){ el.value = ""; el.click(); }
+}
+function ocrClose(){
+  var m = document.getElementById("ocrModal"); if (m) m.style.display = "none";
+  try { var t = document.getElementById("ocrText"); if (t) t.value = ""; } catch(e){}
+}
+function ocrStatus(t){ var e = document.getElementById("ocrStatus"); if (e) e.textContent = t; }
+function loadTesseract(cb, err){
+  if (window.Tesseract) return cb();
+  var s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+  s.onload = function(){ cb(); };
+  s.onerror = function(){ err(new Error("识别引擎加载失败")); };
+  document.head.appendChild(s);
+}
+function ocrStart(input){
+  var f = input.files && input.files[0];
+  if (!f) return;
+  if (!guardDefaultAcc()) return;
+  _ocrFile = f;
+  var url = URL.createObjectURL(f);
+  document.getElementById("ocrImg").src = url;
+  document.getElementById("ocrText").value = "";
+  document.getElementById("ocrModal").style.display = "block";
+  ocrStatus("正在加载识别引擎（首次约需十几秒）…");
+  var all = (localStorage.getItem("nwp_ocr_ran") || "") === "1";
+  loadTesseract(function(){
+    ocrStatus(all ? "正在识别…" : "正在下载中文语言包（首次约 2MB）…");
+    var worker = null;
+    Tesseract.createWorker("chi_sim+eng", 1, {
+      logger: function(m){
+        if (!m || !m.status) return;
+        var map = { "loading tesseract core": "加载识别核心…", "initializing tesseract": "初始化识别引擎…",
+          "loading language traineddata": "下载中文语言包（首次约 2MB）…", "initializing api": "准备识别…",
+          "recognizing text": "识别中 " + Math.round((m.progress || 0) * 100) + "%" };
+        ocrStatus(map[m.status] || m.status);
+      }
+    }).then(function(w){
+      worker = w;
+      ocrStatus("识别中…");
+      return w.recognize(f);
+    }).then(function(res){
+      var txt = (res && res.data && res.data.text) || "";
+      document.getElementById("ocrText").value = txt.trim();
+      try { localStorage.setItem("nwp_ocr_ran", "1"); } catch(e){}
+      var p = parseOcrRow(txt);
+      ocrStatus(p.summary || "识别完成，可手动修正文字后点“填入表单”");
+      if (worker) worker.terminate();
+    }).catch(function(e){
+      ocrStatus("识别失败：" + (e && e.message ? e.message : e));
+      if (worker) worker.terminate();
+    });
+  }, function(e){ ocrStatus("识别引擎加载失败，请检查网络后重试"); });
+}
+function ocrNum(t){
+  var m = String(t || "").replace(/[,，]/g, "").match(/-?\d+(?:\.\d+)?/g);
+  return m ? m.map(Number) : [];
+}
+/* 从识别文本里挑一行“最像数据行”的，抽出日期/班别/班次/机台/实作/结料 */
+function parseOcrRow(text){
+  var out = { summary: "" };
+  var lines = String(text || "").split(/\n+/).map(function(x){ return x.trim(); }).filter(function(x){ return x.length > 2; });
+  var best = null, bestScore = -1;
+  lines.forEach(function(ln){
+    var nums = ocrNum(ln);
+    var big = nums.filter(function(n){ return n >= 100; }).length;
+    var score = nums.length + big * 2 + (/[白夜]/.test(ln) ? 2 : 0) + (/\d\s*[.\/\-月]\s*\d/.test(ln) ? 1 : 0);
+    if (score > bestScore){ bestScore = score; best = ln; }
+  });
+  if (!best) return out;
+  var work = best;
+  var d = work.match(/(\d{1,2})\s*[.\/\-月]\s*(\d{1,2})/);
+  if (d){
+    var mo = parseInt(d[1], 10), dy = parseInt(d[2], 10);
+    if (mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31){
+      var y = new Date().getFullYear();
+      out.date = y + "-" + ("0" + mo).slice(-2) + "-" + ("0" + dy).slice(-2);
+      work = work.replace(d[0], " ");
+    }
+  }
+  if (/夜/.test(best)) out.daynight = "夜班";
+  else if (/白/.test(best)) out.daynight = "白班";
+  var sh = best.match(/([A-Da-d])\s*班/) || best.match(/(?:^|[\s（(])([A-Da-d])(?![0-9.])/);
+  if (sh) out.shift = sh[1].toUpperCase();
+  var nums = ocrNum(work);
+  var smalls = nums.filter(function(n){ return n > 0 && n < 100; });
+  var bigs = nums.filter(function(n){ return n >= 100; }).sort(function(a, b){ return b - a; });
+  if (smalls.length) out.machine = String(smalls[0]);
+  if (bigs.length) out.real = bigs[0];
+  if (smalls.length) out.piece = smalls[smalls.length - 1];
+  var parts = [];
+  if (out.date) parts.push("日期 " + out.date.slice(5));
+  if (out.daynight) parts.push(out.daynight);
+  if (out.shift) parts.push(out.shift + "班");
+  if (out.machine) parts.push("机台 " + out.machine);
+  if (out.real != null) parts.push("实作 " + out.real);
+  if (out.piece != null) parts.push("结料 " + out.piece);
+  out.summary = parts.length ? ("识别到：" + parts.join(" ｜ ") + "，核对无误点“填入表单”") : "没认出关键数据，可手动改文字后重试";
+  return out;
+}
+function ocrApply(){
+  var txt = (document.getElementById("ocrText").value || "");
+  var p = parseOcrRow(txt);
+  if (p.date) document.getElementById("date").value = p.date;
+  if (p.daynight) document.getElementById("daynight").value = p.daynight;
+  if (p.shift) document.getElementById("shift").value = p.shift;
+  if (p.machine) document.getElementById("machine").value = p.machine;
+  if (p.real != null) document.getElementById("real").value = p.real;
+  if (p.piece != null) document.getElementById("piece").value = p.piece;
+  try { window.__mkSel = ""; var tg = document.getElementById("mkNameTag"); if (tg) tg.textContent = ""; } catch(e){}
+  ocrClose();
+  toast(p.summary || "已把识别结果填入表单，请核对后提交");
+  switchTab("input");
 }
 
 /* 默认账户（未改名）不允许录入数据 */
@@ -4071,7 +4203,7 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.66";
+var CUR_VER = "5.67";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
@@ -4255,6 +4387,19 @@ function doUpdate(){
 })();
 </script>
 <script src="bridge.js"></script>
+
+<div id="ocrModal">
+  <div class="oc-card">
+    <h3>识图填表</h3>
+    <img id="ocrImg" class="oc-img" alt="">
+    <div id="ocrStatus" class="oc-st">准备中…</div>
+    <textarea id="ocrText" placeholder="识别出的文字会显示在这里，可手动修正后再填入"></textarea>
+    <div class="oc-row">
+      <button class="oc-cancel" onclick="ocrClose()">取消</button>
+      <button class="oc-ok" onclick="ocrApply()">填入表单</button>
+    </div>
+  </div>
+</div>
 
 <div id="askModal" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:300;padding:16px;overflow:auto">
   <div style="background:#fff;border-radius:14px;max-width:460px;margin:40px auto;padding:16px">
