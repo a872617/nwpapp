@@ -4723,6 +4723,7 @@ function calcLoadDate(){
   if (!di) return;
   var d = di.value || calcDefaultDate();
   di.value = d;
+  calcDirty = false;
   var rec = calcStoreAll()[d] || {};
   [['calcSoak','soak'],['calcSb','sb'],['calcAlarm','alarm'],['calcOut','out']].forEach(function(p){
     var el = document.getElementById(p[0]);
@@ -4733,13 +4734,10 @@ function calcLoadDate(){
   calcSync();
 }
 var calcSaveTimer = null;
+var calcDirty = false;   /* 有未提交的输入：只做折算预览，不落库、不上传 */
 function calcTouchEdit(){
+  calcDirty = true;
   calcRun();
-  clearTimeout(calcSaveTimer);
-  calcSaveTimer = setTimeout(function(){
-    var d = (document.getElementById('calcDate') || {}).value || "";
-    if (d) calcStoreSet(d, calcValOf('calcSoak'), calcValOf('calcSb'), calcValOf('calcAlarm'), calcValOf('calcOut'));
-  }, 500);
 }
 function calcValOf(id){
   var el = document.getElementById(id);
@@ -4749,9 +4747,10 @@ function calcSubmit(){
   var d = (document.getElementById('calcDate') || {}).value || "";
   if (!d) { toast("请先选择日期"); return; }
   clearTimeout(calcSaveTimer);
+  calcDirty = false;
   calcStoreSet(d, calcValOf('calcSoak'), calcValOf('calcSb'), calcValOf('calcAlarm'), calcValOf('calcOut'));
   calcRun();
-  toast("已记录 " + d + " 的数值");
+  toast("已提交 " + d + " 的数值");
 }
 function calcTouch(){
   var el = document.getElementById('panel-calc');
@@ -4971,8 +4970,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.89";
-var BUILD_TS = 1797066208390;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "5.90";
+var BUILD_TS = 1797066431733;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
