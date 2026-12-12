@@ -326,6 +326,9 @@ table.vmini th i{display:block;font-style:normal;font-size:8px;line-height:1.1;c
 table.vmini td{font-size:12.5px;text-align:center;padding:8px 2px;border-bottom:1px solid #F0F4F9;color:#12233d;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 table.vmini tbody tr:last-child td{border-bottom:none}
 table.vmini td:first-child{text-align:left;font-size:11.5px;color:#5a6b80}
+table.vmini td .cact{padding:4px 6px;font-size:11px;border-radius:6px;border:1px solid var(--line);background:#fff;margin:0 1px;white-space:nowrap}
+table.vmini td .cact.ed{color:var(--main)}
+table.vmini td .cact.dl{color:#B23A48}
 </style>
 </head>
 <body>
@@ -511,6 +514,18 @@ table.vmini td:first-child{text-align:left;font-size:11.5px;color:#5a6b80}
   <div class="bar">
     <button class="save" onclick="downloadPreview()">保存图片</button>
     <button class="close" onclick="closePreview()">关闭</button>
+  </div>
+</div>
+
+<div id="calcDupModal" class="msheet" onclick="if(event.target===this)closeCalcDup()">
+  <div class="ms-card">
+    <div class="ms-head"><span>这一天已经提交过数值</span></div>
+    <div id="calcDupMsg" style="font-size:13px;color:#46556E;line-height:1.7;margin:2px 2px 14px"></div>
+    <div style="display:flex;flex-direction:column;gap:9px">
+      <button type="button" onclick="calcDupOver()" style="padding:13px;border:none;border-radius:10px;background:#13325C;color:#fff;font-size:14px;font-weight:600">用这次填的覆盖</button>
+      <button type="button" onclick="calcDupLoad()" style="padding:13px;border:none;border-radius:10px;background:#EDF2FA;color:#13325C;font-size:14px;font-weight:600">读取原来的数值再改</button>
+      <button type="button" onclick="closeCalcDup()" style="padding:12px;border:none;border-radius:10px;background:#F6F8FB;color:#8a99ab;font-size:13px">取消（本次不提交）</button>
+    </div>
   </div>
 </div>
 
@@ -823,7 +838,7 @@ function cloudPayload(){
   var ts = Date.now();
   localStorage.setItem(K(ACC_TS), String(ts));
   return JSON.stringify({ v: 1, pv: CUR_VER, ts: ts, acc: curAccId(), name: (curAcc() || {}).name || "", main: load(), trash: loadTrash(), snaps: loadSnaps(),
-    calc: calcStoreAll(),
+    calc: calcStoreAll(), calcDel: calcDelMap(),
     title: (function(){ try { return localStorage.getItem("nwp_rep_title") || ""; } catch(e){ return ""; } })(),
     titleTs: (function(){ try { return Number(localStorage.getItem("nwp_rep_title_ts")) || 0; } catch(e){ return 0; } })() });
 }
@@ -898,9 +913,17 @@ function mergeSnapList(a, b){
   out.sort(function(x, y){ return (Number(y.time) || 0) - (Number(x.time) || 0); });
   return out.slice(0, SNAP_MAX);
 }
-/* 计算页数值：按日期取 at 更新的一方 */
-function mergeCalcMap(a, b){
-  var out = {}, k;
+/* 计算页数值：按日期取 at 更新的一方，删除墓碑优先 */
+function mergeCalcMap(a, b, adel, bdel){
+  var out = {}, dels = {}, k;
+  function putDel(o){
+    if (!o || typeof o !== "object") return;
+    for (k in o){
+      if (!Object.prototype.hasOwnProperty.call(o, k)) continue;
+      dels[k] = Math.max(dels[k] || 0, Number(o[k]) || 0);
+    }
+  }
+  putDel(adel); putDel(bdel);
   function put(o){
     if (!o || typeof o !== "object") return;
     for (k in o){
@@ -912,6 +935,10 @@ function mergeCalcMap(a, b){
     }
   }
   put(a); put(b);
+  for (k in out){
+    if (Object.prototype.hasOwnProperty.call(out, k) && dels[k] >= (Number(out[k].at) || 0)) delete out[k];
+  }
+  mergeCalcMap.lastDel = dels;
   return out;
 }
 
@@ -935,18 +962,22 @@ window.__onCloudGet = function(id, json, msg){
     var mergedTrash = mergeTrashList(localTrash, d.trash || []);
     var mergedSnaps = mergeSnapList(localSnaps, d.snaps || []);
     var localCalc = calcStoreAll(), remoteCalc = (d.calc && typeof d.calc === "object") ? d.calc : {};
-    var mergedCalc = mergeCalcMap(remoteCalc, localCalc);
+    var localCalcDel = calcDelMap(), remoteCalcDel = (d.calcDel && typeof d.calcDel === "object") ? d.calcDel : {};
+    var mergedCalc = mergeCalcMap(remoteCalc, localCalc, remoteCalcDel, localCalcDel);
+    var mergedCalcDel = mergeCalcMap.lastDel || {};
 
     var changed = JSON.stringify(mergedMain) !== JSON.stringify(localMain)
                || JSON.stringify(mergedTrash) !== JSON.stringify(localTrash)
                || JSON.stringify(mergedSnaps) !== JSON.stringify(localSnaps)
-               || JSON.stringify(mergedCalc) !== JSON.stringify(localCalc);
+               || JSON.stringify(mergedCalc) !== JSON.stringify(localCalc)
+               || JSON.stringify(mergedCalcDel) !== JSON.stringify(localCalcDel);
 
     if (changed){
       localStorage.setItem(K(KEY), JSON.stringify(mergedMain));
       localStorage.setItem(K(TKEY), JSON.stringify(mergedTrash));
       localStorage.setItem(K(SNAP_KEY), JSON.stringify(mergedSnaps));
       try { localStorage.setItem(K(CALC_KEY_BASE), JSON.stringify(mergedCalc)); } catch(e){}
+      try { localStorage.setItem(K(CALC_KEY_BASE + "_del"), JSON.stringify(mergedCalcDel)); } catch(e){}
       render();
       try { renderCalcHist(); } catch(e){}
       try { calcTouch(); } catch(e){}
@@ -971,7 +1002,8 @@ window.__onCloudGet = function(id, json, msg){
 
     /* 本机有云端没有的记录/回收项 → 回推合并结果 */
     if (mergedMain.length > (d.main || []).length || mergedTrash.length > (d.trash || []).length
-        || Object.keys(mergedCalc).length > Object.keys(remoteCalc).length){
+        || Object.keys(mergedCalc).length > Object.keys(remoteCalc).length
+        || Object.keys(mergedCalcDel).length > Object.keys(remoteCalcDel).length){
       setAccStatus(legacy ? "云端是旧版数据，正在修复…" : "已合并，正在回传…");
       cloudQueue();
     } else if (legacy){
@@ -4674,8 +4706,28 @@ function calcStoreSet(d, soak, sb, alarm, outv){
   if (empty) delete all[d];
   else all[d] = o;
   try { localStorage.setItem(K(CALC_KEY_BASE), JSON.stringify(all)); } catch(e){}
+  calcDelSet(d, empty ? Date.now() : 0);
   try { renderCalcHist(); } catch(e){}
   try { cloudQueue(); } catch(e){}
+}
+function calcDelMap(){
+  try { var o = JSON.parse(localStorage.getItem(K(CALC_KEY_BASE + "_del")) || "{}"); return (o && typeof o === "object") ? o : {}; }
+  catch(e){ return {}; }
+}
+function calcDelSet(d, ts){
+  var m = calcDelMap();
+  if (d){ if (ts) m[d] = ts; else delete m[d]; }
+  try { localStorage.setItem(K(CALC_KEY_BASE + "_del"), JSON.stringify(m)); } catch(e){}
+}
+function calcDelete(d){
+  if (!d) return;
+  var all = calcStoreAll();
+  delete all[d];
+  try { localStorage.setItem(K(CALC_KEY_BASE), JSON.stringify(all)); } catch(e){}
+  calcDelSet(d, Date.now());
+  try { renderCalcHist(); } catch(e){}
+  try { cloudQueue(); } catch(e){}
+  try { if ((document.getElementById('calcDate')||{}).value === d) calcLoadDate(); } catch(e){}
 }
 function calcDatesDesc(){
   var all = calcStoreAll(), ds = Object.keys(all);
@@ -4743,11 +4795,36 @@ function calcValOf(id){
   var el = document.getElementById(id);
   return el ? String(el.value || "").trim() : "";
 }
+var __calcDupDate = "";
 function calcSubmit(){
   var d = (document.getElementById('calcDate') || {}).value || "";
   if (!d) { toast("请先选择日期"); return; }
+  var old = calcStoreAll()[d];
+  if (old){
+    __calcDupDate = d;
+    var b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
+    document.getElementById("calcDupMsg").textContent = d + " 已提交过：" +
+      CALC_ITEMS.map(function(it){
+        return it.sn + " " + (old[it.k] === "" || old[it.k] === undefined ? "—" : old[it.k]) +
+               "（" + (calcPct(old[it.k], base) || "—") + "）";
+      }).join("　") + "。要覆盖这条，还是先读取原来的数值再改？";
+    document.getElementById("calcDupModal").classList.add("show");
+    return;
+  }
+  doCalcSubmit(d);
+}
+function closeCalcDup(){ document.getElementById("calcDupModal").classList.remove("show"); }
+function calcDupOver(){ closeCalcDup(); doCalcSubmit(__calcDupDate); }
+function calcDupLoad(){
+  closeCalcDup();
+  var di = document.getElementById("calcDate");
+  if (di) di.value = __calcDupDate;
+  calcLoadDate();
+  toast("已载入 " + __calcDupDate + " 原来的数值，改完再提交");
+}
+function doCalcSubmit(d){
+  if (!d) return;
   clearTimeout(calcSaveTimer);
-  calcDirty = false;
   calcStoreSet(d, calcValOf('calcSoak'), calcValOf('calcSb'), calcValOf('calcAlarm'), calcValOf('calcOut'));
   /* 提交后清空填写区，已存的值在下方历史里查看 */
   ['calcSoak','calcSb','calcAlarm','calcOut'].forEach(function(id){
@@ -4756,6 +4833,19 @@ function calcSubmit(){
   calcDirty = false;
   calcRun();
   toast("已提交 " + d + " 的数值，填写区已清空");
+}
+/* 历史里点「编辑」：切到该日期并载入数值 */
+function calcEdit(d){
+  var di = document.getElementById("calcDate");
+  if (di) di.value = d;
+  calcLoadDate();
+  try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch(e){ window.scrollTo(0,0); }
+  toast("已载入 " + d + "，修改后点「提交记录」");
+}
+function calcDelAsk(d){
+  if (!confirm("删除 " + d + " 的数值记录？（实作/结料记录不受影响）")) return;
+  calcDelete(d);
+  toast("已删除 " + d + " 的数值");
 }
 function calcTouch(){
   var el = document.getElementById('panel-calc');
@@ -4855,16 +4945,18 @@ function renderCalcHist(){
       return it.sn + ' <b>' + (calcPct(r0[it.k], base0) || '—') + '</b>';
     }).join('　');
   }
-  var cols = '<colgroup><col style="width:17%"><col style="width:20%"><col style="width:17%"><col style="width:20%"><col style="width:26%"></colgroup>';
+  var cols = '<colgroup><col style="width:15%"><col style="width:16.5%"><col style="width:14%"><col style="width:16.5%"><col style="width:19%"><col style="width:19%"></colgroup>';
   var head = '<thead><tr><th>日期<i>&nbsp;</i></th>' + CALC_ITEMS.map(function(it){
     return '<th>' + it.cn + '<i>' + it.en + '</i></th>';
-  }).join('') + '</tr></thead>';
+  }).join('') + '<th>操作<i>&nbsp;</i></th></tr></thead>';
   var rows = ds.map(function(d){
     var rec = all[d] || {};
     var b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
     return '<tr><td>' + esc(fmtMD(d)) + '</td>' + CALC_ITEMS.map(function(it){
       return '<td>' + (calcPct(rec[it.k], base) || '—') + '</td>';
-    }).join('') + '</tr>';
+    }).join('')
+    + '<td><button type="button" class="cact ed" onclick="calcEdit(\'' + d + '\')">编辑</button>'
+    + '<button type="button" class="cact dl" onclick="calcDelAsk(\'' + d + '\')">删除</button></td></tr>';
   }).join('');
   wrap.innerHTML = '<table class="vmini">' + cols + head + '<tbody>' + rows + '</tbody></table>';
 }
@@ -4975,8 +5067,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.91";
-var BUILD_TS = 1797067338661;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "5.92";
+var BUILD_TS = 1797067668397;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
