@@ -337,6 +337,11 @@ textarea{min-height:58px;resize:vertical}
         <button class="sec" onclick="shareExcelXlsx()">转发</button>
         <button class="sec" onclick="generateImage()">生成图片</button>
       </div>
+      <div id="offRange" style="display:none;gap:8px;margin-bottom:10px">
+        <label style="flex:1;font-size:12px;color:#5a6b80">开始日期<input id="offFrom" type="date" style="width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:13px"></label>
+        <label style="flex:1;font-size:12px;color:#5a6b80">结束日期<input id="offTo" type="date" style="width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:13px"></label>
+        <button onclick="generateOfficialLong()" style="flex:1;padding:10px;border-radius:8px;border:none;background:var(--main);color:#fff;font-size:13px;font-weight:600">生成长图</button>
+      </div>
       <div class="report-wrap"><div id="tableReportWrap" class="report"></div></div>
     </section>
 
@@ -1528,151 +1533,268 @@ function offShiftOf(block, sec){
   return "";
 }
 
+/* ===== 官方版渲染：8天/页（白4 夜4 白4 夜4），备注自动换行，支持日期范围长图 ===== */
+var OFF_FRACS = [0.100, 0.085, 0.085, 0.145, 0.185, 0.130, 0.270];
+var OFF_HEADS = ["日期", "班次", "组别", "机台", "实作数量", "批数（结料）", "备注"];
+function offF(w, sz){ return w + " " + sz + "px 'PingFang SC','Microsoft YaHei',sans-serif"; }
+function offMC(){ if (!window.__offMC) window.__offMC = document.createElement("canvas").getContext("2d"); return window.__offMC; }
+function offWrap(ctx, text, maxW, f){
+  ctx.font = f;
+  var s = String(text == null ? "" : text), out = [], cur = "";
+  for (var i = 0; i < s.length; i++){
+    var ch = s.charAt(i);
+    if (ch === "\n"){ out.push(cur); cur = ""; continue; }
+    var t = cur + ch;
+    if (cur && ctx.measureText(t).width > maxW){ out.push(cur); cur = ch; }
+    else cur = t;
+  }
+  out.push(cur);
+  while (out.length > 1 && out[out.length - 1] === "") out.pop();
+  return out.length ? out : [""];
+}
+function offRangeVal(){
+  var f = document.getElementById("offFrom"), t = document.getElementById("offTo");
+  return { from: (f && f.value) || "", to: (t && t.value) || "" };
+}
+function offModel(){
+  var rep = buildReport();
+  var rg = offRangeVal();
+  var dates = (rep.allDates || []).filter(function(d){
+    return (!rg.from || d >= rg.from) && (!rg.to || d <= rg.to);
+  });
+  if (!dates.length) return { rep: rep, stages: [] };
+  var blocks = [];
+  for (var i = 0; i < dates.length; i += 4) blocks.push(dates.slice(i, i + 4));
+  var stages = [];
+  for (var j = 0; j < blocks.length; j += 2) stages.push(blocks.slice(j, j + 2));
+  return { rep: rep, stages: stages, dates: dates };
+}
+/* 每个 8 天阶段的单元（白4/夜4/白4/夜4），含换行后的行高 */
+function offUnits(rep, stage, remW, o){
+  var m = offMC(), units = [];
+  stage.forEach(function(block){
+    ["白班", "夜班"].forEach(function(sec){
+      var map = rep.dayMap[sec], any = false;
+      block.forEach(function(d){ if (map[d]) any = true; });
+      if (!any) return;
+      var rows = [], sR = 0, sP = 0, mSum = 0, mN = 0;
+      block.forEach(function(d){
+        var r = map[d] || null;
+        var lines = (r && r.remark) ? offWrap(m, String(r.remark).replace(/\r/g, ""), remW, offF("400", o.REM_FS)) : [];
+        var h = Math.max(o.ROW_MIN, Math.ceil(Math.max(1, lines.length) * o.LINE_H) + 11);
+        if (r){
+          sR += Number(r.real) || 0; sP += Number(r.piece) || 0;
+          var mv = Number(effMachine(r));
+          if (!isNaN(mv)){ mSum += mv; mN++; }
+        }
+        rows.push({ date: d, r: r, lines: lines, h: h });
+      });
+      var rng = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + "-" + fmtMD(block[block.length - 1]);
+      var subTxt = rng + " " + sec + block.length + "天合计";
+      var subLines = offWrap(m, subTxt, remW, offF("700", 9.5));
+      var subH = Math.max(o.ROW_MIN, Math.ceil(Math.max(1, subLines.length) * o.LINE_H) + 11);
+      units.push({
+        block: block, sec: sec, rows: rows, sR: sR, sP: sP,
+        avg: mN ? (Math.round(mSum / mN * 10) / 10).toFixed(1) : "",
+        subLines: subLines, subH: subH
+      });
+    });
+  });
+  return units;
+}
+function offGeom(W){
+  var g = { W: W, MARGIN: 26, TITLE_H: 34, HEAD_H: 24, ROW_MIN: 26, LINE_H: 12.5, REM_FS: 9.5, TOTAL_H: 26 };
+  g.TW = W - g.MARGIN * 2;
+  g.xs = []; var acc = g.MARGIN;
+  for (var i = 0; i < OFF_FRACS.length; i++){ g.xs.push(acc); acc += g.TW * OFF_FRACS[i]; }
+  g.xs.push(g.MARGIN + g.TW);
+  g.remW = g.xs[7] - g.xs[6] - 9;
+  return g;
+}
+function offStageH(o, units, withTotal){
+  var h = o.TITLE_H + o.HEAD_H;
+  units.forEach(function(u){
+    u.rows.forEach(function(r){ h += r.h; });
+    h += u.subH;
+  });
+  if (withTotal) h += o.TOTAL_H;
+  return h;
+}
+function offPaintStage(ctx, y0, o, units, grand, withTotal){
+  var MARGIN = o.MARGIN, TW = o.TW, xs = o.xs;
+  function sn(v){ var dpr = o.dpr; return (Math.round(v * dpr - 0.5) + 0.5) / dpr; }
+  function left(txt, x, y, f, fill, maxW){
+    ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillStyle = fill; ctx.font = f;
+    if (maxW && maxW > 0) ctx.fillText(txt, x, y, maxW); else ctx.fillText(txt, x, y);
+  }
+  function center(txt, x, y, f, fill, maxW){
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = fill; ctx.font = f;
+    if (maxW && maxW > 0) ctx.fillText(txt, x, y, maxW); else ctx.fillText(txt, x, y);
+  }
+  function hline(x1, x2, y, color, w){
+    ctx.strokeStyle = color; ctx.lineWidth = w || (1 / o.dpr);
+    ctx.beginPath(); ctx.moveTo(x1, sn(y)); ctx.lineTo(x2, sn(y)); ctx.stroke();
+  }
+  function vline(x, y1, y2, color){
+    ctx.strokeStyle = color; ctx.lineWidth = 1 / o.dpr;
+    ctx.beginPath(); ctx.moveTo(sn(x), y1); ctx.lineTo(sn(x), y2); ctx.stroke();
+  }
+  var y = y0;
+  ctx.fillStyle = o.titleBg; ctx.fillRect(MARGIN, y, TW, o.TITLE_H);
+  center(offTitle(), MARGIN + TW / 2, y + o.TITLE_H / 2 + 0.5, offF("700", 15), "#1F3864", TW - 16);
+  y += o.TITLE_H;
+  ctx.fillStyle = o.headBg; ctx.fillRect(MARGIN, y, TW, o.HEAD_H);
+  for (var h = 0; h < OFF_HEADS.length; h++)
+    center(OFF_HEADS[h], (xs[h] + xs[h + 1]) / 2, y + o.HEAD_H / 2 + 0.5, offF("700", 10), "#FFFFFF", (xs[h + 1] - xs[h]) - 3);
+  y += o.HEAD_H;
+
+  units.forEach(function(u){
+    u.rows.forEach(function(row){
+      var r = row.r, cy = y + row.h / 2 + 0.5;
+      center(fmtMD(row.date), (xs[0] + xs[1]) / 2, cy, offF("400", 10.5), o.ink, (xs[1] - xs[0]) - 3);
+      center(r ? (u.sec === "白班" ? "白" : "夜") : "", (xs[1] + xs[2]) / 2, cy, offF("400", 10.5), o.ink, (xs[2] - xs[1]) - 3);
+      center(r ? (r.shift || "A") : "", (xs[2] + xs[3]) / 2, cy, offF("400", 10.5), o.ink, (xs[3] - xs[2]) - 3);
+      center(r ? effMachine(r) : "", (xs[3] + xs[4]) / 2, cy, offF("400", 10.5), o.ink, (xs[4] - xs[3]) - 3);
+      center(r ? numFmt(r.real) : "", (xs[4] + xs[5]) / 2, cy, offF("400", 10.5), o.ink, (xs[5] - xs[4]) - 3);
+      center(r ? numFmt(r.piece) : "", (xs[5] + xs[6]) / 2, cy, offF("400", 10.5), o.ink, (xs[6] - xs[5]) - 3);
+      if (row.lines.length){
+        var lh = o.LINE_H, n = row.lines.length;
+        var sy = y + (row.h - n * lh) / 2 + lh / 2 + 0.5;
+        row.lines.forEach(function(ln, li){ left(ln, xs[6] + 5, sy + li * lh, offF("400", o.REM_FS), o.mauve, o.remW); });
+      }
+      hline(MARGIN, MARGIN + TW, y + row.h, "#D6DEEA");
+      y += row.h;
+    });
+    ctx.fillStyle = o.subBg; ctx.fillRect(MARGIN, y, TW, u.subH);
+    var sy2 = y + u.subH / 2 + 0.5;
+    center("小计", (xs[0] + xs[1]) / 2, sy2, offF("700", 10.5), o.navy);
+    center(u.sec === "白班" ? "白" : "夜", (xs[1] + xs[2]) / 2, sy2, offF("700", 10.5), o.navy);
+    center(offShiftOf(u.block, u.sec), (xs[2] + xs[3]) / 2, sy2, offF("700", 10.5), o.navy);
+    center(u.avg === "" ? "" : ("平均 " + u.avg), (xs[3] + xs[4]) / 2, sy2, offF("700", 10), o.navy, (xs[4] - xs[3]) - 3);
+    center(numFmt(u.sR), (xs[4] + xs[5]) / 2, sy2, offF("700", 10.5), o.navy);
+    center(numFmt(u.sP), (xs[5] + xs[6]) / 2, sy2, offF("700", 10.5), o.navy);
+    var lh2 = o.LINE_H, n2 = u.subLines.length;
+    var sy3 = y + (u.subH - n2 * lh2) / 2 + lh2 / 2 + 0.5;
+    u.subLines.forEach(function(ln, li){ center(ln, (xs[6] + xs[7]) / 2, sy3 + li * lh2, offF("700", 9.5), o.navy, (xs[7] - xs[6]) - 6); });
+    hline(MARGIN, MARGIN + TW, y + u.subH, "#D6DEEA");
+    y += u.subH;
+  });
+
+  if (withTotal){
+    ctx.fillStyle = o.totalBg; ctx.fillRect(MARGIN, y, TW, o.TOTAL_H);
+    var ty = y + o.TOTAL_H / 2 + 0.5;
+    center("总计", (xs[0] + xs[1]) / 2, ty, offF("700", 10.5), "#8a3b1e");
+    center("", (xs[1] + xs[2]) / 2, ty, offF("700", 10.5), o.navy);
+    center("", (xs[2] + xs[3]) / 2, ty, offF("700", 10.5), o.navy);
+    center("全部", (xs[3] + xs[4]) / 2, ty, offF("700", 10.5), "#8a3b1e");
+    center(numFmt(grand.r), (xs[4] + xs[5]) / 2, ty, offF("700", 10.5), "#8a3b1e");
+    center(numFmt(grand.p), (xs[5] + xs[6]) / 2, ty, offF("700", 10.5), "#8a3b1e");
+    center("", (xs[6] + xs[7]) / 2, ty, offF("700", 10.5), o.navy);
+    hline(MARGIN, MARGIN + TW, y + o.TOTAL_H, "#D6DEEA");
+    y += o.TOTAL_H;
+  }
+
+  /* 外框 + 竖线（标题条整体合并，不切竖线） */
+  var top = y0;
+  for (var v = 0; v <= 7; v++){
+    ctx.strokeStyle = o.grid; ctx.lineWidth = 1 / o.dpr;
+    ctx.beginPath();
+    ctx.moveTo(sn(xs[v]), (v === 0 || v === 7) ? top : top + o.TITLE_H);
+    ctx.lineTo(sn(xs[v]), y); ctx.stroke();
+  }
+  hline(MARGIN, MARGIN + TW, top, o.grid, 1.5 / o.dpr);
+  hline(MARGIN, MARGIN + TW, y, o.grid, 1.5 / o.dpr);
+  return y;
+}
+function offPalette(dpr){
+  return { dpr: dpr, ink: "#1B2A44", navy: "#13325C", mauve: "#46556E",
+    titleBg: "#FCE4B6", headBg: "#4472C4", subBg: "#D9E1F2", totalBg: "#FCE4D6", grid: "#9AA8BC" };
+}
+function offGrand(rep, stages){
+  var R = 0, P = 0;
+  stages.forEach(function(stage){
+    stage.forEach(function(block){
+      ["白班", "夜班"].forEach(function(sec){
+        var map = rep.dayMap[sec];
+        block.forEach(function(d){ var r = map[d]; if (r){ R += Number(r.real) || 0; P += Number(r.piece) || 0; } });
+      });
+    });
+  });
+  return { r: R, p: P };
+}
+function offBuildPage(rep, stage, o, grand, withTotal, H){
+  var dpr = o.dpr;
+  var cv = document.createElement("canvas");
+  cv.width = o.W * dpr; cv.height = H * dpr;
+  var ctx = cv.getContext("2d");
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, o.W, H);
+  var units = offUnits(rep, stage, o.remW, o);
+  offPaintStage(ctx, 18, o, units, grand, withTotal);
+  return cv;
+}
+function offShowPreview(urls, tip){
+  document.getElementById("previewList").innerHTML = urls.map(function(u, k){
+    return '<img src="' + u + '" alt="实绩图片" onclick="openImgViewer(this.src)">' +
+      (urls.length > 1 ? '<div class="page-tag">第 ' + (k + 1) + ' / ' + urls.length + ' 页</div>' : '');
+  }).join("");
+  document.getElementById("previewModal").classList.add("show");
+  toast(tip);
+}
 function generateOfficialImage(onlyPage){
   try {
-    var arr = load();
-    if (!arr.length) { alert("没有数据可生成图片"); return; }
-    var info = offPages(), rep = info.rep, pages = info.pages;
-    if (!pages.length) { alert("没有数据可生成图片"); return; }
-
-    var W = 620, H = 877, dpr = 2, MARGIN = 26;
-    var TW = W - MARGIN * 2;
-    var TITLE_H = 34, HEAD_H = 24, ROW_H = 26, BOX_TOP = 18;
-    var fracs = [0.100, 0.085, 0.085, 0.145, 0.185, 0.130, 0.270];
-    var heads = ["日期", "班次", "组别", "机台", "实作数量", "批数（结料）", "备注"];
-    var ink = "#1B2A44", navy = "#13325C", mauve = "#46556E";
-    var titleBg = "#FCE4B6", headBg = "#4472C4", subBg = "#D9E1F2", totalBg = "#FCE4D6", grid = "#9AA8BC";
-
-    var grandR = 0, grandP = 0;
-    var allSub = [];
-    pages.forEach(function(pg){ pg.forEach(function(block){ ["白班","夜班"].forEach(function(sec){ allSub.push({block: block, sec: sec}); }); }); });
-
+    if (!load().length) { alert("没有数据可生成图片"); return; }
+    var md = offModel();
+    if (!md.stages.length) { alert("所选日期范围内没有数据"); return; }
+    var o = offGeom(620); o.dpr = 2;
+    var pal = offPalette(2); for (var k in pal) o[k] = pal[k];
+    var grand = offGrand(md.rep, md.stages);
     lastCanvases = []; lastImgUrls = [];
-
-    pages.forEach(function(pg, pIdx){
-      if (onlyPage && pIdx + 1 !== onlyPage) return;
-      var canvas = document.createElement("canvas");
-      canvas.width = W * dpr; canvas.height = H * dpr;
-      var ctx = canvas.getContext("2d");
-      ctx.scale(dpr, dpr);
-      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
-
-      function font(w, sz){ return w + " " + sz + "px 'PingFang SC','Microsoft YaHei',sans-serif"; }
-      function leftText(txt, x, y, f, fill, maxW){
-        ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillStyle = fill; ctx.font = f;
-        if (maxW && maxW > 0) ctx.fillText(txt, x, y, maxW); else ctx.fillText(txt, x, y);
-      }
-      function centerText(txt, x, y, f, fill, maxW){
-        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = fill; ctx.font = f;
-        if (maxW && maxW > 0) ctx.fillText(txt, x, y, maxW); else ctx.fillText(txt, x, y);
-      }
-      var DP = 1 / dpr;
-      function sn(v){ return (Math.round(v * dpr - 0.5) + 0.5) / dpr; }
-      function hline(x1, x2, y, color, w){
-        ctx.strokeStyle = color; ctx.lineWidth = w || DP;
-        ctx.beginPath(); ctx.moveTo(x1, sn(y)); ctx.lineTo(x2, sn(y)); ctx.stroke();
-      }
-      function vline(x, y1, y2, color, w){
-        ctx.strokeStyle = color; ctx.lineWidth = w || DP;
-        ctx.beginPath(); ctx.moveTo(sn(x), y1); ctx.lineTo(sn(x), y2); ctx.stroke();
-      }
-
-      var xs = [], acc = MARGIN;
-      for (var f = 0; f < fracs.length; f++){ xs.push(acc); acc += TW * fracs[f]; }
-      xs.push(MARGIN + TW);
-
-      var y = BOX_TOP;
-      /* 黄色标题 */
-      ctx.fillStyle = titleBg; ctx.fillRect(MARGIN, y, TW, TITLE_H);
-      centerText(offTitle(), MARGIN + TW / 2, y + TITLE_H / 2 + 0.5, font("700", 15), "#1F3864", TW - 16);
-      y += TITLE_H;
-
-      /* 表头 */
-      ctx.fillStyle = headBg; ctx.fillRect(MARGIN, y, TW, HEAD_H);
-      for (var hh = 0; hh < heads.length; hh++) centerText(heads[hh], (xs[hh] + xs[hh + 1]) / 2, y + HEAD_H / 2 + 0.5, font("700", 10), "#FFFFFF", (xs[hh+1]-xs[hh]) - 4);
-      y += HEAD_H;
-
-      var isLastPage = (pIdx === pages.length - 1);
-      pg.forEach(function(block, bi){
-        ["白班", "夜班"].forEach(function(sec){
-          var map = rep.dayMap[sec];
-          var hasAny = false;
-          for (var hz = 0; hz < 4; hz++){ var hd = block[hz]; if (hd && map[hd]) { hasAny = true; break; } }
-          if (!hasAny) return;   /* 该半天无记录，整块跳过 */
-          var sR = 0, sP = 0, mSum = 0, mN = 0;
-          for (var di = 0; di < 4; di++){
-            var date = block[di] || null;
-            var r = date ? map[date] : null;
-            if (r){
-              sR += Number(r.real) || 0; sP += Number(r.piece) || 0;
-              var mv = Number(effMachine(r));
-              if (!isNaN(mv)) { mSum += mv; mN++; }
-            }
-            centerText(date ? fmtMD(date) : "", (xs[0] + xs[1]) / 2, y + ROW_H / 2 + 0.5, font("400", 10.5), ink, (xs[1]-xs[0]) - 3);
-            centerText(r ? (sec === "白班" ? "白" : "夜") : "", (xs[1] + xs[2]) / 2, y + ROW_H / 2 + 0.5, font("400", 10.5), ink, (xs[2]-xs[1]) - 3);
-            centerText(r ? (r.shift || "A") : "", (xs[2] + xs[3]) / 2, y + ROW_H / 2 + 0.5, font("400", 10.5), ink, (xs[3]-xs[2]) - 3);
-            centerText(r ? effMachine(r) : "", (xs[3] + xs[4]) / 2, y + ROW_H / 2 + 0.5, font("400", 10.5), ink, (xs[4]-xs[3]) - 3);
-            centerText(r ? numFmt(r.real) : "", (xs[4] + xs[5]) / 2, y + ROW_H / 2 + 0.5, font("400", 10.5), ink, (xs[5]-xs[4]) - 3);
-            centerText(r ? numFmt(r.piece) : "", (xs[5] + xs[6]) / 2, y + ROW_H / 2 + 0.5, font("400", 10.5), ink, (xs[6]-xs[5]) - 3);
-            if (r) drawRemark(ctx, String(r.remark || ""), xs[6] + 4, y + ROW_H / 2 + 0.5, (MARGIN + TW - 3) - (xs[6] + 4), [8.5, 8, 7.5], 1, mauve, 1.2);
-            hline(MARGIN, MARGIN + TW, y + ROW_H, "#D6DEEA");
-            y += ROW_H;
-          }
-          grandR += sR; grandP += sP;
-          var rng = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + "-" + fmtMD(block[block.length - 1]);
-          var avg = mN ? (Math.round(mSum / mN * 10) / 10).toFixed(1) : "";
-          ctx.fillStyle = subBg; ctx.fillRect(MARGIN, y, TW, ROW_H);
-          centerText("小计", (xs[0] + xs[1]) / 2, y + ROW_H / 2 + 0.5, font("700", 10.5), navy);
-          centerText(sec === "白班" ? "白" : "夜", (xs[1] + xs[2]) / 2, y + ROW_H / 2 + 0.5, font("700", 10.5), navy);
-          centerText(offShiftOf(block, sec), (xs[2] + xs[3]) / 2, y + ROW_H / 2 + 0.5, font("700", 10.5), navy);
-          centerText(avg === "" ? "" : ("平均 " + avg), (xs[3] + xs[4]) / 2, y + ROW_H / 2 + 0.5, font("700", 10), navy, (xs[4]-xs[3]) - 3);
-          centerText(numFmt(sR), (xs[4] + xs[5]) / 2, y + ROW_H / 2 + 0.5, font("700", 10.5), navy);
-          centerText(numFmt(sP), (xs[5] + xs[6]) / 2, y + ROW_H / 2 + 0.5, font("700", 10.5), navy);
-          centerText(rng + " " + sec + block.length + "天合计", (xs[6] + xs[7]) / 2, y + ROW_H / 2 + 0.5, font("700", 9.5), navy, (xs[7]-xs[6]) - 6);
-          hline(MARGIN, MARGIN + TW, y + ROW_H, "#D6DEEA");
-          y += ROW_H;
-        });
-      });
-
-      if (isLastPage){
-        var tR = 0, tP = 0;
-        allSub.forEach(function(it){
-          var map = rep.dayMap[it.sec];
-          it.block.forEach(function(d){ var r = map[d]; if (r){ tR += Number(r.real)||0; tP += Number(r.piece)||0; } });
-        });
-        ctx.fillStyle = totalBg; ctx.fillRect(MARGIN, y, TW, ROW_H);
-        centerText("总计", (xs[0] + xs[1]) / 2, y + ROW_H / 2 + 0.5, font("700", 10.5), "#8a3b1e");
-        centerText("", (xs[1] + xs[2]) / 2, y + ROW_H / 2, font("700", 10.5), navy);
-        centerText("", (xs[2] + xs[3]) / 2, y + ROW_H / 2, font("700", 10.5), navy);
-        centerText("全部", (xs[3] + xs[4]) / 2, y + ROW_H / 2 + 0.5, font("700", 10.5), "#8a3b1e");
-        centerText(numFmt(tR), (xs[4] + xs[5]) / 2, y + ROW_H / 2 + 0.5, font("700", 10.5), "#8a3b1e");
-        centerText(numFmt(tP), (xs[5] + xs[6]) / 2, y + ROW_H / 2 + 0.5, font("700", 10.5), "#8a3b1e");
-        centerText("", (xs[6] + xs[7]) / 2, y + ROW_H / 2, font("700", 10.5), navy);
-        hline(MARGIN, MARGIN + TW, y + ROW_H, "#D6DEEA");
-        y += ROW_H;
-      }
-
-      /* 表格外框与竖线 */
-      var top = BOX_TOP;
-      for (var vv = 0; vv <= 7; vv++) vline(xs[vv], (vv === 0 || vv === 7) ? top : top + TITLE_H, y, grid);
-      hline(MARGIN, MARGIN + TW, top, grid, 1.5 / dpr);
-      hline(MARGIN, MARGIN + TW, y, grid, 1.5 / dpr);
-
-      lastCanvases.push(canvas);
-      lastImgUrls.push(canvas.toDataURL("image/png"));
+    md.stages.forEach(function(stage, idx){
+      if (onlyPage && idx + 1 !== onlyPage) return;
+      var withTotal = (idx === md.stages.length - 1);
+      var units = offUnits(md.rep, stage, o.remW, o);
+      var H = Math.max(877, 18 + offStageH(o, units, withTotal) + 40);
+      var cv = offBuildPage(md.rep, stage, o, grand, withTotal, H);
+      lastCanvases.push(cv); lastImgUrls.push(cv.toDataURL("image/png"));
     });
-
-    document.getElementById("previewList").innerHTML = lastImgUrls.map(function(u, k){
-      return '<img src="' + u + '" alt="实绩图片" onclick="openImgViewer(this.src)">' +
-        (lastImgUrls.length > 1 ? '<div class="page-tag">第 ' + (k + 1) + ' / ' + lastImgUrls.length + ' 页</div>' : '');
-    }).join("");
-    document.getElementById("previewModal").classList.add("show");
-    toast(lastImgUrls.length > 1 ? "已生成 " + lastImgUrls.length + " 页（官方版），长按图片也可保存" : "图片已生成，长按图片也可保存");
-  } catch (e) {
-    alert("生成失败：" + e.message);
-  }
+    if (!lastImgUrls.length) return;
+    offShowPreview(lastImgUrls, lastImgUrls.length > 1
+      ? "已生成 " + lastImgUrls.length + " 页（官方版，每页 8 天），长按图片可保存"
+      : "图片已生成，长按图片可保存");
+  } catch (e) { alert("生成失败：" + e.message); }
 }
-
+/* 日期范围内所有阶段拼成一张长图（每 8 天一阶段，末段带总计） */
+function generateOfficialLong(){
+  try {
+    if (!load().length) { alert("没有数据可生成图片"); return; }
+    var md = offModel();
+    if (!md.stages.length) { alert("所选日期范围内没有数据"); return; }
+    var o = offGeom(620); o.dpr = 2;
+    var pal = offPalette(2); for (var k in pal) o[k] = pal[k];
+    var grand = offGrand(md.rep, md.stages);
+    var GAP = 16, TOP = 18, BOT = 24;
+    var unitsAll = md.stages.map(function(stage, i){
+      return offUnits(md.rep, stage, o.remW, o);
+    });
+    var H = TOP;
+    unitsAll.forEach(function(u, i){ H += offStageH(o, u, i === unitsAll.length - 1) + (i < unitsAll.length - 1 ? GAP : 0); });
+    H += BOT;
+    var cv = document.createElement("canvas");
+    cv.width = o.W * 2; cv.height = Math.ceil(H) * 2;
+    var ctx = cv.getContext("2d");
+    ctx.scale(2, 2);
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, o.W, H);
+    var y = TOP;
+    unitsAll.forEach(function(u, i){
+      var last = (i === unitsAll.length - 1);
+      var y2 = offPaintStage(ctx, y, o, u, grand, last);
+      y = y2 + (last ? 0 : GAP);
+    });
+    lastCanvases = [cv]; lastImgUrls = [cv.toDataURL("image/png")];
+    offShowPreview(lastImgUrls, "已生成长图（" + md.dates.length + " 天，" + md.stages.length + " 个阶段），长按可保存");
+  } catch (e) { alert("生成失败：" + e.message); }
+}
 function buildReportHTMLOfficial(rep){
   var h = '<div class="rep-title"><h2>' + esc(offTitle()) + '</h2><div class="meta">共 ' + rep.calendar.length + ' 天 ｜ 官方版</div></div>';
   h += '<table style="width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed">'
@@ -2689,7 +2811,7 @@ function buildXlsx(rep){
               cell("E", r ? (Number(r.real) || 0) : "", r ? "n" : "s", r ? 14 : 9),
               cell("F", r ? (Number(r.piece) || 0) : "", r ? "n" : "s", r ? 14 : 9),
               cell("G", r ? (r.remark || "") : "", "s", 16)
-            ], 24);
+            ], (function(){ var t=String((r&&r.remark)||""); var v=0; for (var ci=0;ci<t.length;ci++) v += t.charCodeAt(ci)>127?2:1; return Math.max(24, 15*Math.min(6, Math.ceil(v/28)||1)); })());
           }
           gR += sR; gP += sP;
           var rng = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + "-" + fmtMD(block[block.length - 1]);
@@ -3754,6 +3876,8 @@ function paintRepMode(){
   if (b) { b.style.background = REP_MODE === "port" ? "#13325C" : "#fff"; b.style.color = REP_MODE === "port" ? "#fff" : "#13325C"; }
   var c = document.getElementById("repModeOff");
   if (c) { c.style.background = REP_MODE === "off" ? "#13325C" : "#fff"; c.style.color = REP_MODE === "off" ? "#fff" : "#13325C"; }
+  var rg = document.getElementById("offRange");
+  if (rg) rg.style.display = REP_MODE === "off" ? "flex" : "none";
 }
 function renderReportPanel(){
   var rep=buildReport();
@@ -3795,7 +3919,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.49";
+var CUR_VER = "5.50";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
