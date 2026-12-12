@@ -295,10 +295,10 @@ textarea{min-height:58px;resize:vertical}
           <label><span class="mk-lb"><span>机台</span><span id="mkNameTag" class="mk-tag"></span></span><span class="mk-wrap"><input id="machine" type="text" placeholder="数值或选择" oninput="window.__mkSel='';var t=document.getElementById('mkNameTag');if(t)t.textContent=''"><button type="button" class="mk-btn" onclick="openMachinePick()">▾</button></span></label>
           <label>实作（颗）<input id="real" type="number" inputmode="decimal"></label>
           <label>结料批数<input id="piece" type="number" inputmode="decimal"></label>
-          <label>工程师借用 ENG（%）<input id="eng" type="number" inputmode="decimal" placeholder="0"></label>
-          <label>停机时间 NOT（%）<input id="standby" type="number" inputmode="decimal" placeholder="0"></label>
+          <label>工程师借用 Eng（%）<input id="eng" type="number" inputmode="decimal" placeholder="0"></label>
+          <label>停机时间 Non Eng（%）<input id="standby" type="number" inputmode="decimal" placeholder="0"></label>
         </div>
-        <div class="fc-tip">机台数 =（100 − 工程师借用 − 停机时间 NOT）÷ 100 × 实际机台；工程师借用与停机时间 NOT 都不填时，机台列直接显示录入的机台值。</div>
+        <div class="fc-tip">机台数 =（100 − 工程师借用 Eng − 停机时间 Non Eng）÷ 100 × 实际机台；Eng 与 Non Eng 都不填时，机台列直接显示录入的机台值。</div>
         <label class="wide">备注<textarea id="remark" rows="2" oninput="updRemarkCount()" placeholder="选填，例如：换料 / 停机 30 分钟"></textarea><span class="rc-row"><span class="rc-hint">超出 35 字会自动缩小字号</span><span id="remarkCount" class="rc-tip">0 / 35 字</span></span></label>
         <div class="fc-foot">
           <button class="btn-cancel" id="cancelBtn" style="display:none" onclick="cancelEdit()">退出编辑</button>
@@ -4080,7 +4080,7 @@ if (window.__WEB_MODE){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.60";
+var CUR_VER = "5.61";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
