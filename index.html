@@ -4977,7 +4977,7 @@ function calcParseVals(text){
     ["sb",    /待机|待機|standby/i],
     ["alarm", /报警|報警|警報|alarm/i],
     ["out",   /满料|滿料|托盘|托盤|tray|output/i],
-    ["eng",   /工程师|工程師|借用|\beng\b/i],
+    ["eng",   /dev\s*engineering|engineering|dev\.?\s*eng|工程师|工程師|借用/i],
     ["non",   /停机|停機|\bnon\b/i]
   ];
   var out = {};
@@ -4989,6 +4989,14 @@ function calcParseVals(text){
       var n = ocrNum(lines[i]);
       if (!n.length && lines[i + 1]) n = ocrNum(lines[i + 1]);
       if (n.length) out[key] = n[0];
+    }
+  }
+  /* 基数第二项在表上写作 Standby：与 Dev Engineering 同时出现时按基数处理（中文“待机”那行才算四项里的待机） */
+  if (out.non === undefined && out.eng !== undefined){
+    for (var q = 0; q < lines.length; q++){
+      if (!/standby/i.test(lines[q]) || /待机|待機/i.test(lines[q])) continue;
+      var nq = ocrNum(lines[q]);
+      if (nq.length && Number(nq[0]) >= 1){ out.non = nq[0]; break; }
     }
   }
   return out;
@@ -5006,6 +5014,15 @@ function calcApplyFromOcr(txt){
   set("calcSb", v.sb, "待机");
   set("calcAlarm", v.alarm, "报警");
   set("calcOut", v.out, "满料");
+  /* 识别到的 Dev Engineering / Standby 同时回填到录入界面 */
+  if (v.eng !== undefined){
+    var e0 = document.getElementById("eng"); if (e0) e0.value = v.eng;
+    got.push("录入 Dev Eng " + v.eng);
+  }
+  if (v.non !== undefined){
+    var n0 = document.getElementById("standby"); if (n0) n0.value = v.non;
+    got.push("录入 Standby " + v.non);
+  }
   /* 识别到 Eng / Non 就自己算基数 */
   if (v.eng !== undefined || v.non !== undefined){
     var e = Number(v.eng) || 0, n = Number(v.non) || 0, base = 100 - e - n;
@@ -5216,8 +5233,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.00";
-var BUILD_TS = 1797069247940;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.02";
+var BUILD_TS = 1797069341278;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
