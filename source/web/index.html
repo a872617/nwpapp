@@ -1807,7 +1807,7 @@ function generateOfficialImage(onlyPage){
     lastCanvases = []; lastImgUrls = [];
     md.stages.forEach(function(stage, idx){
       if (onlyPage && idx + 1 !== onlyPage) return;
-      var withTotal = (idx === md.stages.length - 1);
+      var withTotal = false;
       var units = offUnits(md.rep, stage, o.remW, o);
       var H = Math.max(877, 18 + offStageH(o, units, withTotal) + 40);
       var cv = offBuildPage(md.rep, stage, o, grand, withTotal, H);
@@ -1833,7 +1833,7 @@ function generateOfficialLong(){
       return offUnits(md.rep, stage, o.remW, o);
     });
     var H = TOP;
-    unitsAll.forEach(function(u, i){ H += offStageH(o, u, i === unitsAll.length - 1) + (i < unitsAll.length - 1 ? GAP : 0); });
+    unitsAll.forEach(function(u, i){ H += offStageH(o, u, false) + (i < unitsAll.length - 1 ? GAP : 0); });
     H += BOT;
     var cv = document.createElement("canvas");
     cv.width = o.W * 2; cv.height = Math.ceil(H) * 2;
@@ -1843,7 +1843,7 @@ function generateOfficialLong(){
     var y = TOP;
     unitsAll.forEach(function(u, i){
       var last = (i === unitsAll.length - 1);
-      var y2 = offPaintStage(ctx, y, o, u, grand, last);
+      var y2 = offPaintStage(ctx, y, o, u, grand, false);
       y = y2 + (last ? 0 : GAP);
     });
     lastCanvases = [cv]; lastImgUrls = [cv.toDataURL("image/png")];
@@ -1875,10 +1875,6 @@ function buildReportHTMLOfficial(rep){
       h += '<tr style="background:#D9E1F2;font-weight:700;color:#13325C"><td style="text-align:center">小计</td><td style="text-align:center">' + sec + dayRows2 + '天</td><td style="text-align:center">' + esc(offShiftOf(block, sec)) + '</td><td style="text-align:center">' + (mN ? ("总数 " + offNum2(mSum) + '<br><span style="font-size:9.5px">平均 ' + (Math.round(mSum / mN * 10) / 10).toFixed(1) + '</span>') : "") + '</td><td style="text-align:center">总数 ' + numFmt(sR) + '<br><span style="font-size:9.5px">平均 ' + numFmt(Math.round(sR / Math.max(1, dayRows2) * 10) / 10) + '</span></td><td style="text-align:center">总数 ' + numFmt(sP) + '<br><span style="font-size:9.5px">平均 ' + numFmt(Math.round(sP / Math.max(1, dayRows2) * 10) / 10) + '</span></td><td></td></tr>';
     });
   });
-  var gWd = 0, gNd = 0;
-  rep.groups.forEach(function(bk){ bk.forEach(function(d){ if (rep.dayMap["白班"][d]) gWd++; if (rep.dayMap["夜班"][d]) gNd++; }); });
-  var gSecTxt = '白班' + gWd + '天<br><span style="font-size:9.5px">夜班' + gNd + '天</span>';
-  h += '<tr style="background:#FCE4D6;font-weight:700;color:#8a3b1e"><td style="text-align:center">总计</td><td style="text-align:center">' + gSecTxt + '</td><td></td><td style="text-align:center">总数 ' + (function(){ var s=0,n=0; rep.groups.forEach(function(b){["白班","夜班"].forEach(function(sec){ var map=rep.dayMap[sec]; b.forEach(function(d){ var r=map[d]; if(r){ var v=offMachineNum(r); if(!isNaN(v)){s+=v;n++;} } }); }); }); window.__gT=s; window.__gN=n; return n? offNum2(s) : "-"; })() + '<br><span style="font-size:9.5px">平均 ' + (window.__gN ? (Math.round(window.__gT/window.__gN*10)/10).toFixed(1) : "-") + '</span></td><td style="text-align:center">总数 ' + numFmt(grandR) + '<br><span style="font-size:9.5px">平均 ' + numFmt(Math.round(grandR / (function(){ var n=0; rep.groups.forEach(function(b){["白班","夜班"].forEach(function(sec){ var map=rep.dayMap[sec]; b.forEach(function(d){ if(map[d]) n++; }); }); }); return Math.max(1,n); })() * 10) / 10) + '</span></td><td style="text-align:center">总数 ' + numFmt(grandP) + '<br><span style="font-size:9.5px">平均 ' + numFmt(Math.round(grandP / Math.max(1, (function(){ var n=0; rep.groups.forEach(function(b){["白班","夜班"].forEach(function(sec){ var map=rep.dayMap[sec]; b.forEach(function(d){ if(map[d]) n++; }); }); }); return n; })()) * 10) / 10) + '</span></td><td></td></tr>';
   h += '</tbody></table>';
   return h;
 }
@@ -2899,17 +2895,6 @@ function buildXlsx(rep){
       });
       if (pi < oPages.length - 1) breaks.push(rows.length);
     });
-    var gDays = 0, gW = 0, gN = 0;
-    oPages.forEach(function(pg){ pg.forEach(function(bk){ bk.forEach(function(dd){ if (rep.dayMap["白班"][dd]) gW++; if (rep.dayMap["夜班"][dd]) gN++; }); }); });
-    gDays = Math.max(1, gW + gN);
-    addRow([
-      cell("A", "总计", "s", 26), cell("B", "白班" + gW + "天\n夜班" + gN + "天", "s", 28), cell("C", "", "s", 26),
-      cell("D", gMN ? ("总数 " + offNum2(gMS) + "\n平均 " + (Math.round(gMS / gMN * 10) / 10).toFixed(1)) : "总数 -\n平均 -", "s", 28),
-      cell("E", "总数 " + numFmt(gR) + "\n平均 " + numFmt(Math.round(gR / gDays * 10) / 10), "s", 28),
-      cell("F", "总数 " + numFmt(gP) + "\n平均 " + numFmt(Math.round(gP / gDays * 10) / 10), "s", 28),
-      cell("G", "", "s", 26)
-    ], 34);
-    merges.push("B" + rows.length + ":C" + rows.length);
   } else if (PORT){
     /* ===== 竖版：单列 6 表列，白4/夜4 交替，每页 4 组 ===== */
     merges.push("A1:C1", "D1:F1");
@@ -4000,7 +3985,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.57";
+var CUR_VER = "5.58";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
