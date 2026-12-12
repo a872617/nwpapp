@@ -71,6 +71,8 @@ main.content{padding:10px 14px}
 .fc-edit-tag{font-size:11px;font-weight:600;color:#E8622C;background:#FFF1E9;border-radius:6px;padding:1px 7px;margin-left:8px;vertical-align:middle}
 .fc-head{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:700;color:var(--ink);margin-bottom:6px}
 .fc-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px}
+.fc-grid>label{display:flex;flex-direction:column;justify-content:flex-end}
+.fc-grid>label>span{display:block;margin-bottom:3px}
 .ci{margin-top:9px}
 .ci-t{font-size:12.5px;font-weight:700;color:#12233d;margin-bottom:4px}
 .ci-t em{font-style:normal;font-weight:400;font-size:11.5px;color:#7C8DA6;margin-left:5px}
@@ -361,8 +363,8 @@ table.vmini td .cact.dl{color:#B23A48}
           <label><span class="mk-lb"><span>机台</span><span id="mkNameTag" class="mk-tag"></span></span><span class="mk-wrap"><input id="machine" type="text" placeholder="数值或选择" oninput="window.__mkSel='';var t=document.getElementById('mkNameTag');if(t)t.textContent=''"><button type="button" class="mk-btn" onclick="openMachinePick()">▾</button></span></label>
           <label>实作（颗）<input id="real" type="number" inputmode="decimal"></label>
           <label>结料批数<input id="piece" type="number" inputmode="decimal"></label>
-          <label>工程师借用 Dev Engineering（%）<input id="eng" type="number" inputmode="decimal" placeholder="0" oninput="calcTouch()"></label>
-          <label>待机 Standby（%）<input id="standby" type="number" inputmode="decimal" placeholder="0" oninput="calcTouch()"></label>
+          <label><span>工程师借用 Dev Engineering（%）</span><input id="eng" type="number" inputmode="decimal" placeholder="0" oninput="calcTouch()"></label>
+          <label><span>待机 Standby（%）</span><input id="standby" type="number" inputmode="decimal" placeholder="0" oninput="calcTouch()"></label>
         </div>
         <div class="fc-tip">机台数 =（100 − Dev Engineering − Standby）÷ 100 × 实际机台；两项都不填时，机台列直接显示录入的机台值。</div>
         <label class="wide">备注<textarea id="remark" rows="2" oninput="updRemarkCount()" placeholder="选填，例如：换料 / 停机 30 分钟"></textarea><span class="rc-row"><span class="rc-hint">超出 35 字会自动缩小字号</span><span id="remarkCount" class="rc-tip">0 / 35 字</span></span></label>
@@ -5225,8 +5227,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.04";
-var BUILD_TS = 1797069759505;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.05";
+var BUILD_TS = 1797070058702;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
