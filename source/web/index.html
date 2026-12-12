@@ -958,7 +958,21 @@ function askRemarkOver(len){
   };
 }
 
+/* 默认账户（未改名）不允许录入数据 */
+function needRenameFirst(){
+  var a = curAcc();
+  if (!a) return false;
+  var nm = String(a.name || "").trim();
+  return (nm === "默认" || nm === "");
+}
+function guardDefaultAcc(){
+  if (!needRenameFirst()) return true;
+  toast("先把「默认」改成你的名字，才能录入数据");
+  setTimeout(function(){ try { if (document.getElementById("accModal") && document.getElementById("accModal").style.display === "block") return; openAcc(); } catch(e){} }, 400);
+  return false;
+}
 function addRecord(){
+  if (!guardDefaultAcc()) return;
   var date = document.getElementById("date").value;
   var shift = document.getElementById("shift").value;
   var daynight = document.getElementById("daynight").value;
@@ -3879,6 +3893,7 @@ function exportDataFile(){
 function importDataFile(input){
   var f = input.files && input.files[0];
   if (!f) return;
+  if (!guardDefaultAcc()){ try { input.value = ""; } catch(e){} return; }
   var reader = new FileReader();
   reader.onload = function(){
     try {
@@ -4048,7 +4063,7 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.62";
+var CUR_VER = "5.63";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
