@@ -283,7 +283,7 @@ textarea{min-height:58px;resize:vertical}
     <section id="panel-input" hidden>
       <div class="form-card">
         <div class="fc-head">当前录入</div>
-        <label class="wide" style="margin-top:0">标题（官方版表头）<input id="repTitle" type="text" placeholder="例如：Group3 J750-EX" oninput="saveRepTitle(this.value)"></label>
+        <label class="wide" style="margin-top:0">标题（官方版表头）<input id="repTitle" type="text" placeholder="例如：PS 800" oninput="saveRepTitle(this.value)"></label>
         <div class="fc-grid" style="margin-top:10px">
           <label>日期<input id="date" type="date"></label>
           <label>班别<select id="daynight"><option value="白班">白班</option><option value="夜班">夜班</option></select></label>
@@ -687,7 +687,9 @@ function cloudQueue(){
 function cloudPayload(){
   var ts = Date.now();
   localStorage.setItem(K(ACC_TS), String(ts));
-  return JSON.stringify({ v: 1, pv: CUR_VER, ts: ts, acc: curAccId(), name: (curAcc() || {}).name || "", main: load(), trash: loadTrash(), snaps: loadSnaps() });
+  return JSON.stringify({ v: 1, pv: CUR_VER, ts: ts, acc: curAccId(), name: (curAcc() || {}).name || "", main: load(), trash: loadTrash(), snaps: loadSnaps(),
+    title: (function(){ try { return localStorage.getItem("nwp_rep_title") || ""; } catch(e){ return ""; } })(),
+    titleTs: (function(){ try { return Number(localStorage.getItem("nwp_rep_title_ts")) || 0; } catch(e){ return 0; } })() });
 }
 function cloudPull(silent){
   try { if (window.Android && Android.cloudGet && curAccId()) Android.cloudGet(curAccId()); } catch(e){}
@@ -794,6 +796,18 @@ window.__onCloudGet = function(id, json, msg){
       try { renderBackupSelect(); } catch(e){}
       toast("已合并云端数据（按记录取最新）");
     }
+    /* 标题（官方版表头）：云端更新则采纳 */
+    try {
+      var rTitle = String(d.title || "").trim();
+      var rTs = Number(d.titleTs) || 0;
+      var lTs = Number(localStorage.getItem("nwp_rep_title_ts")) || 0;
+      if (rTitle && (rTs > lTs)){
+        localStorage.setItem("nwp_rep_title", rTitle);
+        localStorage.setItem("nwp_rep_title_ts", String(rTs));
+        var ti = document.getElementById("repTitle");
+        if (ti && ti.value !== rTitle) ti.value = rTitle;
+      }
+    } catch(e){}
     var localTs = Number(localStorage.getItem(K(ACC_TS)) || 0);
     localStorage.setItem(K(ACC_TS), String(Math.max(remoteTs, localTs)));
 
@@ -1478,9 +1492,13 @@ function generatePortraitImage(onlyPage){
 
 
 /* ===== 官方版（区域表） ===== */
-var OFF_DEFAULT_TITLE = "Group3 J750-EX";
+var OFF_DEFAULT_TITLE = "PS 800";
 function saveRepTitle(v){
-  try { localStorage.setItem("nwp_rep_title", String(v || "")); } catch(e){}
+  try {
+    localStorage.setItem("nwp_rep_title", String(v || ""));
+    localStorage.setItem("nwp_rep_title_ts", String(Date.now()));
+  } catch(e){}
+  try { cloudQueue(); } catch(e){}
 }
 function loadRepTitle(){
   var el = document.getElementById("repTitle");
@@ -1578,6 +1596,9 @@ function generateOfficialImage(onlyPage){
       pg.forEach(function(block, bi){
         ["白班", "夜班"].forEach(function(sec){
           var map = rep.dayMap[sec];
+          var hasAny = false;
+          for (var hz = 0; hz < 4; hz++){ var hd = block[hz]; if (hd && map[hd]) { hasAny = true; break; } }
+          if (!hasAny) return;   /* 该半天无记录，整块跳过 */
           var sR = 0, sP = 0, mSum = 0, mN = 0;
           for (var di = 0; di < 4; di++){
             var date = block[di] || null;
@@ -1661,6 +1682,9 @@ function buildReportHTMLOfficial(rep){
   rep.groups.forEach(function(block){
     ["白班", "夜班"].forEach(function(sec){
       var map = rep.dayMap[sec], sR = 0, sP = 0, mSum = 0, mN = 0;
+      var hasAny = false;
+      for (var hz3 = 0; hz3 < 4; hz3++){ var hd3 = block[hz3]; if (hd3 && map[hd3]) { hasAny = true; break; } }
+      if (!hasAny) return;
       for (var di = 0; di < 4; di++){
         var d = block[di] || null, r = d ? map[d] : null;
         if (r){ sR += Number(r.real)||0; sP += Number(r.piece)||0; var mv = Number(effMachine(r)); if (!isNaN(mv)){ mSum += mv; mN++; } }
@@ -2646,6 +2670,9 @@ function buildXlsx(rep){
       pg.forEach(function(block){
         ["白班", "夜班"].forEach(function(sec){
           var map = rep.dayMap[sec], sR = 0, sP = 0, mSum = 0, mN = 0;
+          var hasAny = false;
+          for (var hz2 = 0; hz2 < 4; hz2++){ var hd2 = block[hz2]; if (hd2 && map[hd2]) { hasAny = true; break; } }
+          if (!hasAny) return;
           for (var di = 0; di < 4; di++){
             var d = block[di] || null;
             var r = d ? map[d] : null;
@@ -3768,7 +3795,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.48";
+var CUR_VER = "5.49";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
