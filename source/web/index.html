@@ -418,6 +418,16 @@ table.vmini td .cact.dl{color:#B23A48}
         <button type="button" id="calcSubmitBtn" onclick="calcSubmit()" style="width:100%;margin-top:11px;padding:12px;border:0;border-radius:9px;background:var(--main);color:#fff;font-size:15px;font-weight:700">提交记录</button>
         <div class="fc-tip" id="calcTip">基数取录入界面的 100 − Eng − Non；未填时取最近一条记录。计算：填写数值 ÷ 基数 × 100。</div>
       </div>
+      <div class="group-card" style="margin-top:10px">
+        <div class="grp-item open" id="calcHistItem2">
+          <div class="grp-top" onclick="this.parentNode.classList.toggle('open')">
+            <div class="grp-name">历史数值<span class="sec" id="calcHistRange2"></span></div>
+            <span class="grp-range" id="calcHistN2">0 天</span>
+          </div>
+          <div class="grp-sum" id="calcHistSum2"></div>
+          <div class="grp-detail"><div id="calcHistWrap2"><div class="empty">暂无记录</div></div></div>
+        </div>
+      </div>
     </section>
 
     <section id="panel-history">
@@ -4926,39 +4936,37 @@ function renderReportPanel(){
 }
 /* 数值表：横排数值名（Soaking / Standby），竖排日期，格子为计算后的百分比 */
 function renderCalcHist(){
-  var wrap = document.getElementById('calcHistWrap');
-  if (!wrap) return;
   var ds = calcDatesDesc(), all = calcStoreAll();
-  var nit = document.getElementById('calcHistN');
-  var rng = document.getElementById('calcHistRange');
-  if (nit) nit.textContent = ds.length + ' 天';
-  if (rng) rng.textContent = ds.length ? (fmtMD(ds[ds.length-1]) + '–' + fmtMD(ds[0])) : '';
-  var sumEl = document.getElementById('calcHistSum');
-  if (!ds.length) {
-    wrap.innerHTML = '<div class="empty">暂无记录，请到「计算」页填写</div>';
-    if (sumEl) sumEl.innerHTML = '';
-    return;
-  }
-  if (sumEl) {
+  var nTxt = ds.length + ' 天';
+  var rTxt = ds.length ? (fmtMD(ds[ds.length-1]) + '–' + fmtMD(ds[0])) : '';
+  var sumHtml = '', inner = '<div class="empty">暂无记录，请到「计算」页填写</div>';
+  if (ds.length) {
     var d0 = ds[0], r0 = all[d0] || {}, b0 = calcBaseOfDate(d0), base0 = b0 === null ? 100 : b0.v;
-    sumEl.innerHTML = '最近 ' + esc(fmtMD(d0)) + '　' + CALC_ITEMS.map(function(it){
+    sumHtml = '最近 ' + esc(fmtMD(d0)) + '　' + CALC_ITEMS.map(function(it){
       return it.sn + ' <b>' + (calcPct(r0[it.k], base0) || '—') + '</b>';
     }).join('　');
+    var cols = '<colgroup><col style="width:15%"><col style="width:16.5%"><col style="width:14%"><col style="width:16.5%"><col style="width:19%"><col style="width:19%"></colgroup>';
+    var head = '<thead><tr><th>日期<i>&nbsp;</i></th>' + CALC_ITEMS.map(function(it){
+      return '<th>' + it.cn + '<i>' + it.en + '</i></th>';
+    }).join('') + '<th>操作<i>&nbsp;</i></th></tr></thead>';
+    var rows = ds.map(function(d){
+      var rec = all[d] || {};
+      var b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
+      return '<tr><td>' + esc(fmtMD(d)) + '</td>' + CALC_ITEMS.map(function(it){
+        return '<td>' + (calcPct(rec[it.k], base) || '—') + '</td>';
+      }).join('')
+      + '<td><button type="button" class="cact ed" onclick="calcEdit(\'' + d + '\')">编辑</button>'
+      + '<button type="button" class="cact dl" onclick="calcDelAsk(\'' + d + '\')">删除</button></td></tr>';
+    }).join('');
+    inner = '<table class="vmini">' + cols + head + '<tbody>' + rows + '</tbody></table>';
   }
-  var cols = '<colgroup><col style="width:15%"><col style="width:16.5%"><col style="width:14%"><col style="width:16.5%"><col style="width:19%"><col style="width:19%"></colgroup>';
-  var head = '<thead><tr><th>日期<i>&nbsp;</i></th>' + CALC_ITEMS.map(function(it){
-    return '<th>' + it.cn + '<i>' + it.en + '</i></th>';
-  }).join('') + '<th>操作<i>&nbsp;</i></th></tr></thead>';
-  var rows = ds.map(function(d){
-    var rec = all[d] || {};
-    var b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
-    return '<tr><td>' + esc(fmtMD(d)) + '</td>' + CALC_ITEMS.map(function(it){
-      return '<td>' + (calcPct(rec[it.k], base) || '—') + '</td>';
-    }).join('')
-    + '<td><button type="button" class="cact ed" onclick="calcEdit(\'' + d + '\')">编辑</button>'
-    + '<button type="button" class="cact dl" onclick="calcDelAsk(\'' + d + '\')">删除</button></td></tr>';
-  }).join('');
-  wrap.innerHTML = '<table class="vmini">' + cols + head + '<tbody>' + rows + '</tbody></table>';
+  [['calcHistWrap','calcHistN','calcHistRange','calcHistSum'],
+   ['calcHistWrap2','calcHistN2','calcHistRange2','calcHistSum2']].forEach(function(t){
+    var w = document.getElementById(t[0]); if (w) w.innerHTML = inner;
+    var n = document.getElementById(t[1]); if (n) n.textContent = nTxt;
+    var r = document.getElementById(t[2]); if (r) r.textContent = rTxt;
+    var sm = document.getElementById(t[3]); if (sm) sm.innerHTML = sumHtml;
+  });
 }
 function buildValueTableHTML(){
   var ds = calcDatesInRange(), all = calcStoreAll();
@@ -5067,8 +5075,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.92";
-var BUILD_TS = 1797067668397;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "5.93";
+var BUILD_TS = 1797068073396;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
