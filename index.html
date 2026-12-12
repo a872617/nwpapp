@@ -361,8 +361,8 @@ table.vmini td .cact.dl{color:#B23A48}
           <label><span class="mk-lb"><span>机台</span><span id="mkNameTag" class="mk-tag"></span></span><span class="mk-wrap"><input id="machine" type="text" placeholder="数值或选择" oninput="window.__mkSel='';var t=document.getElementById('mkNameTag');if(t)t.textContent=''"><button type="button" class="mk-btn" onclick="openMachinePick()">▾</button></span></label>
           <label>实作（颗）<input id="real" type="number" inputmode="decimal"></label>
           <label>结料批数<input id="piece" type="number" inputmode="decimal"></label>
-          <label>Dev Engineering（%）<input id="eng" type="number" inputmode="decimal" placeholder="0" oninput="calcTouch()"></label>
-          <label>Standby（%）<input id="standby" type="number" inputmode="decimal" placeholder="0" oninput="calcTouch()"></label>
+          <label>工程师借用 Dev Engineering（%）<input id="eng" type="number" inputmode="decimal" placeholder="0" oninput="calcTouch()"></label>
+          <label>待机 Standby（%）<input id="standby" type="number" inputmode="decimal" placeholder="0" oninput="calcTouch()"></label>
         </div>
         <div class="fc-tip">机台数 =（100 − Dev Engineering − Standby）÷ 100 × 实际机台；两项都不填时，机台列直接显示录入的机台值。</div>
         <label class="wide">备注<textarea id="remark" rows="2" oninput="updRemarkCount()" placeholder="选填，例如：换料 / 停机 30 分钟"></textarea><span class="rc-row"><span class="rc-hint">超出 35 字会自动缩小字号</span><span id="remarkCount" class="rc-tip">0 / 35 字</span></span></label>
@@ -5225,8 +5225,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.03";
-var BUILD_TS = 1797069539237;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.04";
+var BUILD_TS = 1797069759505;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
