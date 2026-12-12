@@ -297,6 +297,14 @@ textarea{min-height:44px;resize:vertical}
 #rkOpt{color:#e8622c}
 #rkScale{color:#5a6b80}
 </style>
+<style id="vtab-css">
+.vwrap{width:100%;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 10px rgba(16,42,74,.06)}
+table.vtab{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
+table.vtab th{background:#13325C;color:#fff;font-weight:700;padding:9px 6px;font-size:12.5px}
+table.vtab td{padding:9px 6px;border-bottom:1px solid #D3DEEB;text-align:center;color:#0E1E38}
+table.vtab td:first-child{text-align:left;padding-left:12px;font-variant-numeric:tabular-nums}
+table.vtab tbody tr:nth-child(even){background:#F5F8FC}
+</style>
 </head>
 <body>
 <div class="page">
@@ -328,8 +336,8 @@ textarea{min-height:44px;resize:vertical}
           <label><span class="mk-lb"><span>机台</span><span id="mkNameTag" class="mk-tag"></span></span><span class="mk-wrap"><input id="machine" type="text" placeholder="数值或选择" oninput="window.__mkSel='';var t=document.getElementById('mkNameTag');if(t)t.textContent=''"><button type="button" class="mk-btn" onclick="openMachinePick()">▾</button></span></label>
           <label>实作（颗）<input id="real" type="number" inputmode="decimal"></label>
           <label>结料批数<input id="piece" type="number" inputmode="decimal"></label>
-          <label>工程师借用 Eng（%）<input id="eng" type="number" inputmode="decimal" placeholder="0"></label>
-          <label>停机时间 Non（%）<input id="standby" type="number" inputmode="decimal" placeholder="0"></label>
+          <label>工程师借用 Eng（%）<input id="eng" type="number" inputmode="decimal" placeholder="0" oninput="calcTouch()"></label>
+          <label>停机时间 Non（%）<input id="standby" type="number" inputmode="decimal" placeholder="0" oninput="calcTouch()"></label>
         </div>
         <div class="fc-tip">机台数 =（100 − 工程师借用 Eng − 停机时间 Non）÷ 100 × 实际机台；Eng 与 Non 都不填时，机台列直接显示录入的机台值。</div>
         <label class="wide">备注<textarea id="remark" rows="2" oninput="updRemarkCount()" placeholder="选填，例如：换料 / 停机 30 分钟"></textarea><span class="rc-row"><span class="rc-hint">超出 35 字会自动缩小字号</span><span id="remarkCount" class="rc-tip">0 / 35 字</span></span></label>
@@ -359,6 +367,23 @@ textarea{min-height:44px;resize:vertical}
       </details>
     </section>
 
+    <section id="panel-calc" hidden>
+      <div class="form-card">
+        <div class="fc-head"><span>数值折算</span><button type="button" class="ocr-btn" onclick="calcLoadDate()">刷新</button></div>
+        <div class="fc-grid" style="margin-top:0">
+          <label>日期<input id="calcDate" type="date" onchange="calcLoadDate()"></label>
+          <label>基数（100 − Eng − Non）<input id="calcBase" type="text" readonly placeholder="—"></label>
+        </div>
+        <div class="fc-grid" style="margin-top:7px">
+          <label>Soaking<input id="calcSoak" type="number" inputmode="decimal" placeholder="0" oninput="calcTouchEdit()"></label>
+          <label>Standby<input id="calcSb" type="number" inputmode="decimal" placeholder="0" oninput="calcTouchEdit()"></label>
+          <label>Soaking ÷ 基数（%）<input id="calcSoakPct" type="text" readonly placeholder="—"></label>
+          <label>Standby ÷ 基数（%）<input id="calcSbPct" type="text" readonly placeholder="—"></label>
+        </div>
+        <div class="fc-tip" id="calcTip">基数取录入界面的 100 − Eng − Non；未填时取最近一条记录。计算：填写数值 ÷ 基数 × 100。</div>
+      </div>
+    </section>
+
     <section id="panel-history">
       <div class="hist-bar"><span id="histCount">共 0 条记录</span><button onclick="openTrash()">回收箱 <b id="trashCount">0</b></button></div>
       <div class="group-card" id="historyWrap"><div class="empty">暂无记录</div></div>
@@ -369,6 +394,7 @@ textarea{min-height:44px;resize:vertical}
       <div style="display:flex;gap:8px;margin-bottom:10px">
         <button id="repModeLand" onclick="setRepMode('land')" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--main);font-size:13px;font-weight:600">横版 A4</button>
         <button id="repModePort" onclick="setRepMode('port')" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--main);font-size:13px;font-weight:600">竖版 A4</button>
+        <button id="repModeVal" onclick="setRepMode('val')" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--main);font-size:13px;font-weight:600">数值表</button>
         <button id="repModeOff" onclick="setRepMode('off')" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--main);font-size:13px;font-weight:600">官方版</button>
       </div>
       <div class="rep-actions">
@@ -391,6 +417,7 @@ textarea{min-height:44px;resize:vertical}
 
 <nav class="tabs">
   <button class="tab on" data-tab="input" onclick="switchTab('input')"><i>⊕</i><span>录入</span></button>
+  <button class="tab" data-tab="calc" onclick="switchTab('calc')"><i>∑</i><span>计算</span></button>
   <button class="tab" data-tab="history" onclick="switchTab('history')"><i>▤</i><span>历史</span></button>
   <button class="tab" data-tab="report" onclick="switchTab('report')"><i>◉</i><span>报表</span></button>
 </nav>
@@ -2364,7 +2391,102 @@ function buildReportHTMLOfficial(rep){
   return h;
 }
 
+/* 数值表预览图：横排数值名、竖排日期，格子为计算后的百分比 */
+function generateValueImage(){
+  try {
+    var ds = calcDatesDesc();
+    if (!ds.length) { alert("暂无数值，请先到「计算」页填写"); return; }
+    var all = calcStoreAll();
+
+    var W = 620, H = 877, dpr = 2, MARGIN = 26;
+    var TW = W - MARGIN * 2;
+    var TITLE_H = 84, HEAD_H = 26, ROW_H = 27, FOOT_H = 34;
+    var navy = "#13325C", headTxt = "#FFFFFF", grid = "#D3DEEB", ink = "#0E1E38", gray = "#7C8DA6", zebra = "#F5F8FC";
+    var cw = [TW * 0.40, TW * 0.30, TW * 0.30];
+    var heads = ["日期", "Soaking", "Standby"];
+
+    var per = Math.max(1, Math.floor((H - MARGIN - TITLE_H - HEAD_H - FOOT_H - MARGIN) / ROW_H));
+    var pages = [];
+    for (var i = 0; i < ds.length; i += per) pages.push(ds.slice(i, i + per));
+
+    lastCanvases = []; lastImgUrls = [];
+
+    pages.forEach(function(chunk, pIdx){
+      var canvas = document.createElement("canvas");
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      var ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+
+      function font(w, sz){ return w + " " + sz + "px 'PingFang SC','Microsoft YaHei',sans-serif"; }
+      function text(t, x, y, align, f, fill){
+        ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.font = f; ctx.fillStyle = fill;
+        ctx.fillText(t, x, y);
+      }
+      var DP = 1 / dpr;
+      function sn(v){ return (Math.round(v * dpr - 0.5) + 0.5) / dpr; }
+      function hline(x1, x2, y, c){ ctx.strokeStyle = c; ctx.lineWidth = DP; ctx.beginPath(); ctx.moveTo(x1, sn(y)); ctx.lineTo(x2, sn(y)); ctx.stroke(); }
+      function vline(x, y1, y2, c){ ctx.strokeStyle = c; ctx.lineWidth = DP; ctx.beginPath(); ctx.moveTo(sn(x), y1); ctx.lineTo(sn(x), y2); ctx.stroke(); }
+
+      /* 标题 */
+      text("数值折算", MARGIN, 30, "left", font("700", 20), ink);
+      text("VALUE CONVERSION", MARGIN, 52, "left", font("400", 9), gray);
+      text("共 " + ds.length + " 天", W - MARGIN, 24, "right", font("400", 9.5), "#46556E");
+      text(ds[ds.length - 1] + " – " + ds[0], W - MARGIN, 40, "right", font("400", 9.5), "#46556E");
+
+      var top = MARGIN + TITLE_H - 26;
+      /* 表头 */
+      ctx.fillStyle = navy; ctx.fillRect(MARGIN, top, TW, HEAD_H);
+      var xs = [MARGIN, MARGIN + cw[0], MARGIN + cw[0] + cw[1], MARGIN + TW];
+      text(heads[0], xs[0] + 12, top + HEAD_H / 2, "left", font("700", 12), headTxt);
+      text(heads[1], (xs[1] + xs[2]) / 2, top + HEAD_H / 2, "center", font("700", 12), headTxt);
+      text(heads[2], (xs[2] + xs[3]) / 2, top + HEAD_H / 2, "center", font("700", 12), headTxt);
+
+      /* 数据行 */
+      var y = top + HEAD_H;
+      chunk.forEach(function(d, ri){
+        if (ri % 2 === 1) { ctx.fillStyle = zebra; ctx.fillRect(MARGIN, y, TW, ROW_H); }
+        var rec = all[d] || {};
+        var b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
+        text(d, xs[0] + 12, y + ROW_H / 2, "left", font("400", 12.5), ink);
+        text(calcPct(rec.soak, base) || "—", (xs[1] + xs[2]) / 2, y + ROW_H / 2, "center", font("400", 12.5), ink);
+        text(calcPct(rec.sb, base) || "—", (xs[2] + xs[3]) / 2, y + ROW_H / 2, "center", font("400", 12.5), ink);
+        y += ROW_H;
+        hline(MARGIN, MARGIN + TW, y, grid);
+      });
+      /* 边框 */
+      hline(MARGIN, MARGIN + TW, top, grid);
+      vline(MARGIN, top, y, grid);
+      vline(xs[1], top, y, grid);
+      vline(xs[2], top, y, grid);
+      vline(MARGIN + TW, top, y, grid);
+      hline(MARGIN, MARGIN + TW, top + HEAD_H, grid);
+
+      /* 页脚 */
+      var n = new Date();
+      function p2(x){ return String(x).padStart(2, "0"); }
+      text("公式：填写数值 ÷ 基数 × 100　基数 = 100 − Eng − Non", MARGIN, H - 26, "left", font("400", 8.5), gray);
+      text(p2(n.getHours()) + ":" + p2(n.getMinutes()) + (pages.length > 1 ? ("　第 " + (pIdx + 1) + " / " + pages.length + " 页") : ""), W - MARGIN, H - 26, "right", font("400", 8.5), gray);
+
+      lastCanvases.push(canvas);
+      lastImgUrls.push(canvas.toDataURL("image/png"));
+    });
+
+    lastCanvas = lastCanvases[0]; lastImgUrl = lastImgUrls[0];
+    var list = document.getElementById("previewList"), imgs = "";
+    for (var k = 0; k < lastImgUrls.length; k++){
+      imgs += '<img src="' + lastImgUrls[k] + '" alt="数值表" onclick="openImgViewer(this.src)">';
+      if (lastImgUrls.length > 1) imgs += '<div class="page-tag">第 ' + (k + 1) + ' / ' + lastImgUrls.length + ' 页</div>';
+    }
+    list.innerHTML = imgs;
+    document.getElementById("previewModal").classList.add("show");
+    toast(lastImgUrls.length > 1 ? ("已生成 " + lastImgUrls.length + " 页，长按图片也可保存") : "数值预览已生成，长按图片也可保存");
+  } catch (e) {
+    alert("生成失败：" + e.message);
+  }
+}
 function generateImage(){
+  if (REP_MODE === "val") { generateValueImage(); return; }
   if (REP_MODE === "off") { generateOfficialImage(0); return; }
   if (REP_MODE === "port") { generatePortraitImage(0); return; }
   generateImageLand(0);
@@ -4429,20 +4551,134 @@ function restoreBackup(){
   toast("已恢复 " + snaps[idx].records.length + " 条记录");
 }
 
+/* ===== 数值折算：基数 = 100 − Eng − Non（按日期取录入数据）===== */
+var CALC_KEY_BASE = "nwp_calcvals";
+function calcStoreAll(){
+  try { var o = JSON.parse(localStorage.getItem(K(CALC_KEY_BASE)) || "{}"); return (o && typeof o === "object") ? o : {}; }
+  catch(e){ return {}; }
+}
+function calcStoreSet(d, soak, sb){
+  var all = calcStoreAll();
+  if (!d) return;
+  if ((soak === "" || soak === null || soak === undefined) && (sb === "" || sb === null || sb === undefined)) delete all[d];
+  else all[d] = { soak: soak === "" ? "" : Number(soak), sb: sb === "" ? "" : Number(sb), at: Date.now() };
+  try { localStorage.setItem(K(CALC_KEY_BASE), JSON.stringify(all)); } catch(e){}
+}
+function calcDatesDesc(){
+  var all = calcStoreAll(), ds = Object.keys(all);
+  ds.sort(function(a,b){ return a > b ? -1 : (a < b ? 1 : 0); });
+  return ds;
+}
+function calcRecsOfDate(d){
+  var arr = load() || [];
+  return arr.filter(function(r){ return String(r.date||"") === String(d||""); });
+}
+/* 该日期的基数：100 − 当日 Eng 均值 − 当日 Non 均值 */
+function calcBaseOfDate(d){
+  var rs = calcRecsOfDate(d);
+  if (!rs.length) return null;
+  var e = 0, s = 0;
+  rs.forEach(function(r){ e += Number(r.eng) || 0; s += Number(r.standby) || 0; });
+  return { v: 100 - e / rs.length - s / rs.length,
+           e: e / rs.length, s: s / rs.length, n: rs.length };
+}
+function calcPct(v, base){
+  if (v === "" || v === null || v === undefined) return "";
+  if (!(base > 0)) return "";
+  return calcNum(Number(v) / base * 100) + "%";
+}
+function calcLatestRec(){
+  var arr = load() || [];
+  if (!arr.length) return null;
+  var c = arr.slice().sort(function(a,b){
+    if ((a.date||"") !== (b.date||"")) return (a.date||"") > (b.date||"") ? -1 : 1;
+    if ((a.shift||"") !== (b.shift||"")) return (a.shift||"") > (b.shift||"") ? -1 : 1;
+    if ((a.daynight||"") !== (b.daynight||"")) return (a.daynight||"") > (b.daynight||"") ? -1 : 1;
+    return (Number(b.updatedAt)||0) - (Number(a.updatedAt)||0);
+  });
+  return c[0];
+}
+function calcDefaultDate(){
+  var r = calcLatestRec();
+  if (r && r.date) return String(r.date);
+  var n = new Date();
+  function p2(x){ return String(x).padStart(2,"0"); }
+  return n.getFullYear() + "-" + p2(n.getMonth()+1) + "-" + p2(n.getDate());
+}
+function calcLoadDate(){
+  var di = document.getElementById('calcDate');
+  if (!di) return;
+  var d = di.value || calcDefaultDate();
+  di.value = d;
+  var rec = calcStoreAll()[d] || {};
+  var sk = document.getElementById('calcSoak'), sb = document.getElementById('calcSb');
+  if (sk) sk.value = (rec.soak === undefined || rec.soak === null) ? "" : rec.soak;
+  if (sb) sb.value = (rec.sb === undefined || rec.sb === null) ? "" : rec.sb;
+  calcSync();
+}
+var calcSaveTimer = null;
+function calcTouchEdit(){
+  calcRun();
+  clearTimeout(calcSaveTimer);
+  calcSaveTimer = setTimeout(function(){
+    var d = (document.getElementById('calcDate') || {}).value || "";
+    var sk = (document.getElementById('calcSoak') || {}).value;
+    var sb = (document.getElementById('calcSb') || {}).value;
+    if (d) calcStoreSet(d, String(sk||"").trim(), String(sb||"").trim());
+  }, 500);
+}
+function calcTouch(){
+  var el = document.getElementById('panel-calc');
+  if (el && el.style.display === 'block') calcSync();
+}
+function calcSync(){
+  var di = document.getElementById('calcDate');
+  if (di && !di.value) di.value = calcDefaultDate();
+  var d = di ? di.value : "";
+  var b = calcBaseOfDate(d);
+  var bi = document.getElementById('calcBase');
+  if (bi) { bi.value = (b === null) ? "" : calcNum(b.v); bi.placeholder = (b === null) ? '当日无录入' : '—'; }
+  var tip = document.getElementById('calcTip');
+  if (tip) tip.textContent = (b === null)
+    ? ('该日期没有录入记录，基数按 100 计。日期：' + (d || '未选'))
+    : ('基数来源：' + d + ' 共 ' + b.n + ' 条（100 − ' + calcNum(b.e) + ' − ' + calcNum(b.s) + '）　计算：填写数值 ÷ 基数 × 100。');
+  calcRun();
+}
+function calcNum(v){
+  if (v === null || v === undefined || isNaN(v)) return '';
+  var n = Math.round(Number(v) * 100) / 100;
+  return String(n);
+}
+function calcRun(){
+  var d = ((document.getElementById('calcDate') || {}).value) || "";
+  var b = calcBaseOfDate(d);
+  var base = b === null ? 100 : b.v;
+  var ok = base > 0;
+  [['calcSoak','calcSoakPct'],['calcSb','calcSbPct']].forEach(function(pair){
+    var i = document.getElementById(pair[0]), o = document.getElementById(pair[1]);
+    if (!i || !o) return;
+    var raw = String(i.value).trim();
+    if (raw === '' || !ok) { o.value = ''; o.placeholder = ok ? '—' : '基数无效'; return; }
+    var v = Number(raw);
+    if (isNaN(v)) { o.value = ''; o.placeholder = '—'; return; }
+    o.value = calcNum(v / base * 100) + '%';
+  });
+}
 function switchTab(name){
-  ['input','history','report'].forEach(function(p){
+  ['input','calc','history','report'].forEach(function(p){
     var el=document.getElementById('panel-'+p);
     if(el) el.style.display = p===name ? 'block' : 'none';
   });
   document.querySelectorAll('.tab').forEach(function(b){
     b.classList.toggle('on', b.dataset.tab===name);
   });
+  if(name==='calc') { var cd=document.getElementById('calcDate'); if(cd && !cd.value) calcLoadDate(); else calcSync(); }
   if(name==='report') renderReportPanel();
   if(name==='history') renderGroups();
 }
 var REP_MODE = (function(){ try { return localStorage.getItem("nwp_repmode") || "land"; } catch(e){ return "land"; } })();
 function setRepMode(m){
-  REP_MODE = (m === "port" || m === "off") ? m : "land";
+  REP_MODE = (m === "port" || m === "off" || m === "val") ? m : "land";
   try { localStorage.setItem("nwp_repmode", REP_MODE); } catch(e){}
   paintRepMode();
   renderReportPanel();
@@ -4453,15 +4689,31 @@ function paintRepMode(){
   if (b) { b.style.background = REP_MODE === "port" ? "#13325C" : "#fff"; b.style.color = REP_MODE === "port" ? "#fff" : "#13325C"; }
   var c = document.getElementById("repModeOff");
   if (c) { c.style.background = REP_MODE === "off" ? "#13325C" : "#fff"; c.style.color = REP_MODE === "off" ? "#fff" : "#13325C"; }
+  var d = document.getElementById("repModeVal");
+  if (d) { d.style.background = REP_MODE === "val" ? "#13325C" : "#fff"; d.style.color = REP_MODE === "val" ? "#fff" : "#13325C"; }
   var rg = document.getElementById("offRange");
   if (rg) rg.style.display = REP_MODE === "off" ? "flex" : "none";
 }
 function renderReportPanel(){
-  var rep=buildReport();
   var el=document.getElementById('tableReportWrap');
   if(!el) return;
+  if (REP_MODE === "val") { el.className = "vwrap"; el.innerHTML = buildValueTableHTML(); return; }
+  var rep=buildReport();
   el.className = "report" + (REP_MODE === "port" ? " port" : (REP_MODE === "off" ? " off" : ""));
   el.innerHTML = rep.arr.length ? buildReportHTML(rep) : '<div class="empty">暂无记录</div>';
+}
+/* 数值表：横排数值名（Soaking / Standby），竖排日期，格子为计算后的百分比 */
+function buildValueTableHTML(){
+  var ds = calcDatesDesc();
+  if (!ds.length) return '<div class="empty">暂无数值，请到「计算」页填写</div>';
+  var h = '<table class="vtab"><thead><tr><th>日期</th><th>Soaking</th><th>Standby</th></tr></thead><tbody>';
+  ds.forEach(function(d){
+    var rec = calcStoreAll()[d] || {};
+    var b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
+    h += '<tr><td>' + esc(d) + '</td><td>' + (calcPct(rec.soak, base) || '—') + '</td><td>' + (calcPct(rec.sb, base) || '—') + '</td></tr>';
+  });
+  h += '</tbody></table>';
+  return h;
 }
 function renderGroups(){
   var wrap=document.getElementById('historyWrap');
@@ -4551,8 +4803,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.83";
-var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "5.84";
+var BUILD_TS = 1797061939969;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
