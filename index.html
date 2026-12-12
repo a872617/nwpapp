@@ -337,10 +337,11 @@ textarea{min-height:58px;resize:vertical}
         <button class="sec" onclick="shareExcelXlsx()">转发</button>
         <button class="sec" onclick="generateImage()">生成图片</button>
       </div>
-      <div id="offRange" style="display:none;gap:8px;margin-bottom:10px">
-        <label style="flex:1;font-size:12px;color:#5a6b80">开始日期<input id="offFrom" type="date" style="width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:13px"></label>
-        <label style="flex:1;font-size:12px;color:#5a6b80">结束日期<input id="offTo" type="date" style="width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:13px"></label>
-        <button onclick="generateOfficialLong()" style="flex:1;padding:10px;border-radius:8px;border:none;background:var(--main);color:#fff;font-size:13px;font-weight:600">生成长图</button>
+      <div id="offRange" style="display:none;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <label style="flex:1 1 44%;font-size:12px;color:#5a6b80">开始日期<input id="offFrom" type="date" style="width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:13px"></label>
+        <label style="flex:1 1 44%;font-size:12px;color:#5a6b80">结束日期<input id="offTo" type="date" style="width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:13px"></label>
+        <button onclick="clearOffRange()" style="flex:1 1 38%;padding:10px;border-radius:8px;border:1px solid var(--main);background:#fff;color:var(--main);font-size:13px;font-weight:600">清除日期</button>
+        <button onclick="generateOfficialLong()" style="flex:1 1 56%;padding:10px;border-radius:8px;border:none;background:var(--main);color:#fff;font-size:13px;font-weight:600">生成长图</button>
       </div>
       <div class="report-wrap"><div id="tableReportWrap" class="report"></div></div>
     </section>
@@ -1552,6 +1553,11 @@ function offWrap(ctx, text, maxW, f){
   while (out.length > 1 && out[out.length - 1] === "") out.pop();
   return out.length ? out : [""];
 }
+function clearOffRange(){
+  var f = document.getElementById("offFrom"), t = document.getElementById("offTo");
+  if (f) f.value = ""; if (t) t.value = "";
+  try { toast("已清除日期范围"); } catch(e){}
+}
 function offRangeVal(){
   var f = document.getElementById("offFrom"), t = document.getElementById("offTo");
   return { from: (f && f.value) || "", to: (t && t.value) || "" };
@@ -1603,7 +1609,7 @@ function offUnits(rep, stage, remW, o){
   return units;
 }
 function offGeom(W){
-  var g = { W: W, MARGIN: 26, TITLE_H: 34, HEAD_H: 24, ROW_MIN: 26, LINE_H: 12.5, REM_FS: 9.5, TOTAL_H: 26 };
+  var g = { W: W, MARGIN: 26, TITLE_H: 34, HEAD_H: 24, ROW_MIN: 26, LINE_H: 12.5, REM_FS: 9.5, TOTAL_H: 34 };
   g.TW = W - g.MARGIN * 2;
   g.xs = []; var acc = g.MARGIN;
   for (var i = 0; i < OFF_FRACS.length; i++){ g.xs.push(acc); acc += g.TW * OFF_FRACS[i]; }
@@ -1686,7 +1692,12 @@ function offPaintStage(ctx, y0, o, units, grand, withTotal){
     center("总计", (xs[0] + xs[1]) / 2, ty, offF("700", 10.5), "#8a3b1e");
     center("", (xs[1] + xs[2]) / 2, ty, offF("700", 10.5), o.navy);
     center("", (xs[2] + xs[3]) / 2, ty, offF("700", 10.5), o.navy);
-    center("全部", (xs[3] + xs[4]) / 2, ty, offF("700", 10.5), "#8a3b1e");
+    if (grand.avg){
+      center("全部", (xs[3] + xs[4]) / 2, y + o.TOTAL_H / 2 - 6.5, offF("700", 10.5), "#8a3b1e");
+      center("平均 " + grand.avg, (xs[3] + xs[4]) / 2, y + o.TOTAL_H / 2 + 7, offF("700", 9), "#8a3b1e", (xs[4] - xs[3]) - 3);
+    } else {
+      center("全部", (xs[3] + xs[4]) / 2, ty, offF("700", 10.5), "#8a3b1e");
+    }
     center(numFmt(grand.r), (xs[4] + xs[5]) / 2, ty, offF("700", 10.5), "#8a3b1e");
     center(numFmt(grand.p), (xs[5] + xs[6]) / 2, ty, offF("700", 10.5), "#8a3b1e");
     center("", (xs[6] + xs[7]) / 2, ty, offF("700", 10.5), o.navy);
@@ -1711,16 +1722,23 @@ function offPalette(dpr){
     titleBg: "#FCE4B6", headBg: "#4472C4", subBg: "#D9E1F2", totalBg: "#FCE4D6", grid: "#9AA8BC" };
 }
 function offGrand(rep, stages){
-  var R = 0, P = 0;
+  var R = 0, P = 0, mSum = 0, mN = 0;
   stages.forEach(function(stage){
     stage.forEach(function(block){
       ["白班", "夜班"].forEach(function(sec){
         var map = rep.dayMap[sec];
-        block.forEach(function(d){ var r = map[d]; if (r){ R += Number(r.real) || 0; P += Number(r.piece) || 0; } });
+        block.forEach(function(d){
+          var r = map[d];
+          if (r){
+            R += Number(r.real) || 0; P += Number(r.piece) || 0;
+            var mv = Number(effMachine(r));
+            if (!isNaN(mv)){ mSum += mv; mN++; }
+          }
+        });
       });
     });
   });
-  return { r: R, p: P };
+  return { r: R, p: P, avg: mN ? (Math.round(mSum / mN * 10) / 10).toFixed(1) : "" };
 }
 function offBuildPage(rep, stage, o, grand, withTotal, H){
   var dpr = o.dpr;
@@ -1817,7 +1835,7 @@ function buildReportHTMLOfficial(rep){
       h += '<tr style="background:#D9E1F2;font-weight:700;color:#13325C"><td style="text-align:center">小计</td><td style="text-align:center">' + (sec === "白班" ? "白" : "夜") + '</td><td style="text-align:center">' + esc(offShiftOf(block, sec)) + '</td><td style="text-align:center">' + (mN ? ("平均 " + (Math.round(mSum / mN * 10) / 10).toFixed(1)) : "") + '</td><td style="text-align:center">' + numFmt(sR) + '</td><td style="text-align:center">' + numFmt(sP) + '</td><td style="text-align:center">' + rng + " " + sec + block.length + '天合计</td></tr>';
     });
   });
-  h += '<tr style="background:#FCE4D6;font-weight:700;color:#8a3b1e"><td style="text-align:center">总计</td><td></td><td></td><td style="text-align:center">全部</td><td style="text-align:center">' + numFmt(grandR) + '</td><td style="text-align:center">' + numFmt(grandP) + '</td><td></td></tr>';
+  h += '<tr style="background:#FCE4D6;font-weight:700;color:#8a3b1e"><td style="text-align:center">总计</td><td></td><td></td><td style="text-align:center">全部<br><span style="font-size:9.5px">平均 ' + (function(){ var s=0,n=0; rep.groups.forEach(function(b){["白班","夜班"].forEach(function(sec){ var map=rep.dayMap[sec]; b.forEach(function(d){ var r=map[d]; if(r){ var v=Number(effMachine(r)); if(!isNaN(v)){s+=v;n++;} } }); }); }); return n? (Math.round(s/n*10)/10).toFixed(1) : "-"; })() + '</span></td><td style="text-align:center">' + numFmt(grandR) + '</td><td style="text-align:center">' + numFmt(grandP) + '</td><td></td></tr>';
   h += '</tbody></table>';
   return h;
 }
@@ -2787,7 +2805,7 @@ function buildXlsx(rep){
     ], 22);
     var oPages = [], OPG = 2;
     for (var oi = 0; oi < rep.groups.length; oi += OPG) oPages.push(rep.groups.slice(oi, oi + OPG));
-    var gR = 0, gP = 0;
+    var gR = 0, gP = 0, gMS = 0, gMN = 0;
     oPages.forEach(function(pg, pi){
       pg.forEach(function(block){
         ["白班", "夜班"].forEach(function(sec){
@@ -2813,7 +2831,7 @@ function buildXlsx(rep){
               cell("G", r ? (r.remark || "") : "", "s", 16)
             ], (function(){ var t=String((r&&r.remark)||""); var v=0; for (var ci=0;ci<t.length;ci++) v += t.charCodeAt(ci)>127?2:1; return Math.max(24, 15*Math.min(6, Math.ceil(v/28)||1)); })());
           }
-          gR += sR; gP += sP;
+          gR += sR; gP += sP; gMS += mSum; gMN += mN;
           var rng = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + "-" + fmtMD(block[block.length - 1]);
           addRow([
             cell("A", "小计", "s", 25), cell("B", sec === "白班" ? "白" : "夜", "s", 25),
@@ -2828,8 +2846,9 @@ function buildXlsx(rep){
     });
     addRow([
       cell("A", "总计", "s", 26), cell("B", "", "s", 26), cell("C", "", "s", 26),
-      cell("D", "全部", "s", 26), cell("E", gR, "n", 27), cell("F", gP, "n", 27), cell("G", "", "s", 26)
-    ], 26);
+      cell("D", gMN ? ("全部\n平均 " + (Math.round(gMS / gMN * 10) / 10).toFixed(1)) : "全部", "s", 28),
+      cell("E", gR, "n", 27), cell("F", gP, "n", 27), cell("G", "", "s", 26)
+    ], 34);
     merges.push("B" + rows.length + ":C" + rows.length);
   } else if (PORT){
     /* ===== 竖版：单列 6 表列，白4/夜4 交替，每页 4 组 ===== */
@@ -3032,7 +3051,7 @@ function buildXlsx(rep){
     '<top style="thin"><color rgb="FFD3DEEB"/></top><bottom style="thin"><color rgb="FFD3DEEB"/></bottom>' +
     '</border><border><bottom style="medium"><color rgb="FF8FA3BF"/></bottom></border></borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="28">' +
+    '<cellXfs count="29">' +
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
     '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
     '<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
@@ -3061,6 +3080,7 @@ function buildXlsx(rep){
     '<xf numFmtId="0" fontId="3" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
     '<xf numFmtId="0" fontId="3" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
     '<xf numFmtId="164" fontId="3" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="3" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
     '</cellXfs>' +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
     '</styleSheet>';
@@ -3919,7 +3939,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.50";
+var CUR_VER = "5.51";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
