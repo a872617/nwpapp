@@ -1028,13 +1028,14 @@ function ocrStart(input){
   ocrPickClose();
   if (!guardDefaultAcc()) return;
   _ocrRot = 0;
+  _ocrScale = 1;
   _ocrRect = { x: 8, y: 8, w: 84, h: 84 };
   var img = new Image();
   img.onload = function(){
     _ocrImg = img;
     document.getElementById("ocrModal").style.display = "block";
     document.getElementById("ocrText").value = "";
-    ocrStatus("拖动方框选中要识别的区域，可左右旋转，然后点“开始识别”");
+    ocrStatus("双指捏合或点“放大”看细节；拖动方框选区域，可左右旋转，然后点“开始识别”");
     ocrDrawEditor();
   };
   img.onerror = function(){ toast("图片打不开，换一张试试"); };
@@ -1054,14 +1055,58 @@ function ocrBake(){
   _ocrSrc = cv;
   return cv;
 }
-var _ocrZoom = "fit";
-function ocrToggleZoom(){ _ocrZoom = (_ocrZoom === "fit") ? "wide" : "fit"; ocrDrawEditor(); }
+var _ocrScale = 1;
+function ocrCenterScale(s){
+  s = Math.max(0.6, Math.min(8, s));
+  if (Math.abs(s - _ocrScale) < 0.01) return;
+  var host = document.getElementById("ocEditor"), wrap = document.getElementById("ocWrap");
+  var w = wrap.offsetWidth || 1, h = wrap.offsetHeight || 1;
+  var cx = (host.scrollLeft + host.clientWidth / 2) / w, cy = (host.scrollTop + host.clientHeight / 2) / h;
+  _ocrScale = s;
+  ocrDrawEditor();
+  host.scrollLeft = cx * (wrap.offsetWidth || 1) - host.clientWidth / 2;
+  host.scrollTop = cy * (wrap.offsetHeight || 1) - host.clientHeight / 2;
+}
+function ocrToggleZoom(){
+  if (_ocrScale < 1.4) ocrCenterScale(2);
+  else if (_ocrScale < 2.8) ocrCenterScale(3.5);
+  else ocrCenterScale(1);
+}
+/* 双指捏合 / 滚轮 / 双击 缩放预览 */
+(function(){
+  var host = null, pinch = null;
+  function dist(t){ return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+  function bind(){
+    host = document.getElementById("ocEditor");
+    if (!host || host.__z) return;
+    host.__z = true;
+    host.addEventListener("touchstart", function(e){
+      if (e.touches.length === 2){ pinch = { d: dist(e.touches), s: _ocrScale }; e.preventDefault(); }
+    }, { passive: false });
+    host.addEventListener("touchmove", function(e){
+      if (pinch && e.touches.length === 2){
+        var r = dist(e.touches) / (pinch.d || 1);
+        ocrCenterScale(pinch.s * r);
+        e.preventDefault();
+      }
+    }, { passive: false });
+    host.addEventListener("touchend", function(e){ if (e.touches.length < 2) pinch = null; });
+    host.addEventListener("wheel", function(e){
+      if (!e.ctrlKey && Math.abs(e.deltaY) < 2) return;
+      e.preventDefault();
+      ocrCenterScale(_ocrScale * (e.deltaY < 0 ? 1.12 : 0.89));
+    }, { passive: false });
+    host.addEventListener("dblclick", function(e){ e.preventDefault(); ocrToggleZoom(); });
+  }
+  window.__ocrBindZoom = bind;
+})();
 function ocrDrawEditor(){
   var cv = ocrBake();
   var host = document.getElementById("ocEditor");
   var maxW = (host.clientWidth || 320);
   var maxH = Math.max(220, window.innerHeight * 0.46);
-  var k = (_ocrZoom === "wide") ? (maxW / cv.width) : Math.min(maxW / cv.width, maxH / cv.height);
+  var fitK = Math.min(maxW / cv.width, maxH / cv.height);
+  var k = fitK * _ocrScale;
   var ew = Math.round(cv.width * k), eh = Math.round(cv.height * k);
   var disp = document.getElementById("ocCanvas");
   /* 按屏幕像素密度放大内部分辨率，避免高分屏上预览发虚 */
@@ -1073,11 +1118,12 @@ function ocrDrawEditor(){
   dctx.drawImage(cv, 0, 0, disp.width, disp.height);
   var r = document.getElementById("ocRect");
   var wrap = document.getElementById("ocWrap");
-  var zb = document.getElementById("ocZoomBtn"); if (zb) zb.textContent = (_ocrZoom === "wide") ? "缩小" : "放大";
+  var zb = document.getElementById("ocZoomBtn"); if (zb) zb.textContent = "放大";
   wrap.style.display = "inline-block";
   wrap.style.width = ew + "px"; wrap.style.height = eh + "px";
   ocrPaintRect();
   try { window.__ocrBindDrag && window.__ocrBindDrag(); } catch(e){}
+  try { window.__ocrBindZoom && window.__ocrBindZoom(); } catch(e){}
 }
 function ocrPaintRect(){
   var r = document.getElementById("ocRect");
@@ -1089,6 +1135,7 @@ function ocrResetRect(){ _ocrRect = { x: 2, y: 2, w: 96, h: 96 }; ocrPaintRect()
 function ocrRotate(d){
   if (!_ocrImg) return;
   _ocrRot = (_ocrRot + d + 360) % 360;
+  _ocrScale = 1;
   _ocrRect = { x: 8, y: 8, w: 84, h: 84 };
   ocrDrawEditor();
 }
@@ -4472,7 +4519,7 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.80";
+var CUR_VER = "5.81";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
