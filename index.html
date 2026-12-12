@@ -561,6 +561,7 @@ function accMergeIndex(json){
       if (!r || !r.id) continue;
       /* 删除墓碑 */
       if (r.del){
+        if (r.id === accIdOf("默认")) continue; /* 初始“默认”账户的删除不跨设备传播 */
         var rDel = Number(r.delTs) || 0;
         if (!dm[r.id] || rDel > dm[r.id]){ dm[r.id] = rDel; delChanged = true; }
         var gone = find(r.id);
@@ -584,7 +585,12 @@ function accMergeIndex(json){
       if (rTts > lTts){ t.tags = (r.tags || []); t.tagsTs = rTts; changed = true; }
       if ((Number(r.ts) || 0) > (Number(t.ts) || 0)){ t.name = r.name; t.ts = Number(r.ts) || 0; changed = true; }
     }
-    if (!l.length) { /* 全被删光时保留一个默认账户 */ }
+    if (!l.length){ /* 全被删光时补一个默认账户 */
+      var did = accIdOf("默认");
+      l.push({ id: did, name: "默认" });
+      localStorage.setItem(CUR_ACC, did);
+      changed = true;
+    }
     if (delChanged) saveDelMap(dm);
     if (l.length && !localStorage.getItem(CUR_ACC)) localStorage.setItem(CUR_ACC, l[0].id);
     if (changed) {
@@ -4084,9 +4090,9 @@ function accDel(id){
   var l = accList();
   if (l.length <= 1) { alert("至少保留一个账户"); return; }
   if (!confirm("删除该账户？本机数据会一起清掉，云端文件保留。")) return;
-  var keep = [];
-  for (var i = 0; i < l.length; i++) if (l[i].id !== id) keep.push(l[i]);
-  markDeleted(id);
+  var keep = [], dead = null;
+  for (var i = 0; i < l.length; i++){ if (l[i].id !== id) keep.push(l[i]); else dead = l[i]; }
+  if (!dead || dead.name !== "默认") markDeleted(id);
   accSaveList(keep);
   accPushNow();
   try {
@@ -4429,7 +4435,7 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.74";
+var CUR_VER = "5.75";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
