@@ -47,7 +47,7 @@ main.content{padding:10px 14px}
 #ocrModal .oc-card{background:#fff;border-radius:14px;max-width:480px;margin:24px auto;padding:14px}
 #ocrModal h3{font-size:16px;color:#12233d;margin:0 0 8px}
 #ocrModal .oc-img{max-height:180px;border-radius:10px;border:1px solid #E3EBF5;display:block;margin:0 auto 10px;object-fit:contain}
-#ocEditor{display:flex;justify-content:center;margin-bottom:8px;min-height:60px}
+#ocEditor{display:block;margin-bottom:8px;min-height:60px;max-height:56vh;overflow:auto;-webkit-overflow-scrolling:touch;text-align:center}
 #ocWrap{position:relative;line-height:0;border-radius:8px;overflow:hidden;background:#f4f7fb}
 #ocCanvas{display:block;border-radius:8px}
 #ocRect{position:absolute;border:2px solid #F97316;box-sizing:border-box;box-shadow:0 0 0 9999px rgba(0,0,0,.28);cursor:move;touch-action:none}
@@ -55,7 +55,7 @@ main.content{padding:10px 14px}
 #ocRect .tl{left:-11px;top:-11px;cursor:nwse-resize}#ocRect .tr{right:-11px;top:-11px;cursor:nesw-resize}
 #ocRect .bl{left:-11px;bottom:-11px;cursor:nesw-resize}#ocRect .br{right:-11px;bottom:-11px;cursor:nwse-resize}
 .oc-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-.oc-tools button{flex:1;min-width:64px;padding:9px 6px;border:1px solid #D9E3F0;background:#F4F8FD;color:#13325C;border-radius:9px;font-size:13px;font-weight:600}
+.oc-tools button{flex:1;min-width:52px;padding:9px 4px;border:1px solid #D9E3F0;background:#F4F8FD;color:#13325C;border-radius:9px;font-size:12.5px;font-weight:600}
 .oc-tools .oc-run{background:#13325C;color:#fff;border-color:#13325C;flex:1.4}
 #ocrPickModal{position:fixed;inset:0;background:rgba(10,20,35,.55);display:none;z-index:330;padding:16px}
 #ocrPickModal .pc{background:#fff;border-radius:14px;max-width:420px;margin:80px auto;padding:14px}
@@ -1052,17 +1052,27 @@ function ocrBake(){
   _ocrSrc = cv;
   return cv;
 }
+var _ocrZoom = "fit";
+function ocrToggleZoom(){ _ocrZoom = (_ocrZoom === "fit") ? "wide" : "fit"; ocrDrawEditor(); }
 function ocrDrawEditor(){
   var cv = ocrBake();
   var host = document.getElementById("ocEditor");
-  var maxW = host.clientWidth || 320, maxH = Math.min(window.innerHeight * 0.42, 420);
-  var k = Math.min(maxW / cv.width, maxH / cv.height);
+  var maxW = (host.clientWidth || 320);
+  var maxH = Math.max(220, window.innerHeight * 0.46);
+  var k = (_ocrZoom === "wide") ? (maxW / cv.width) : Math.min(maxW / cv.width, maxH / cv.height);
   var ew = Math.round(cv.width * k), eh = Math.round(cv.height * k);
   var disp = document.getElementById("ocCanvas");
-  disp.width = ew; disp.height = eh; disp.style.width = ew + "px"; disp.style.height = eh + "px";
-  disp.getContext("2d").drawImage(cv, 0, 0, ew, eh);
+  /* 按屏幕像素密度放大内部分辨率，避免高分屏上预览发虚 */
+  var dpr = Math.min(3, window.devicePixelRatio || 1);
+  disp.width = Math.round(ew * dpr); disp.height = Math.round(eh * dpr);
+  disp.style.width = ew + "px"; disp.style.height = eh + "px";
+  var dctx = disp.getContext("2d");
+  dctx.imageSmoothingEnabled = true; dctx.imageSmoothingQuality = "high";
+  dctx.drawImage(cv, 0, 0, disp.width, disp.height);
   var r = document.getElementById("ocRect");
   var wrap = document.getElementById("ocWrap");
+  var zb = document.getElementById("ocZoomBtn"); if (zb) zb.textContent = (_ocrZoom === "wide") ? "缩小" : "放大";
+  wrap.style.display = "inline-block";
   wrap.style.width = ew + "px"; wrap.style.height = eh + "px";
   ocrPaintRect();
   try { window.__ocrBindDrag && window.__ocrBindDrag(); } catch(e){}
@@ -4435,7 +4445,7 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.77";
+var CUR_VER = "5.79";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
@@ -4648,6 +4658,7 @@ try {
     <div class="oc-tools">
       <button onclick="ocrRotate(-90)">⟲ 左转</button>
       <button onclick="ocrRotate(90)">⟳ 右转</button>
+      <button onclick="ocrToggleZoom()" id="ocZoomBtn">放大</button>
       <button onclick="ocrResetRect()">全选</button>
       <button class="oc-run" onclick="ocrRun()">开始识别</button>
     </div>
