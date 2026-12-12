@@ -654,7 +654,7 @@ function accMergeIndex(json){
       if (!r || !r.id) continue;
       /* 删除墓碑 */
       if (r.del){
-        if (r.id === accIdOf("默认")) continue; /* 初始“默认”账户的删除不跨设备传播 */
+        if (r.id === accIdOf("默认") && String(r.name || "默认").trim() === "默认") continue; /* 仅“默认”本名的删除不跨设备传播 */
         var rDel = Number(r.delTs) || 0;
         if (!dm[r.id] || rDel > dm[r.id]){ dm[r.id] = rDel; delChanged = true; }
         var gone = find(r.id);
@@ -702,7 +702,68 @@ function accMergeIndex(json){
       }
     } catch(e){}
     if (_idxWantPush){ _idxWantPush = false; accPushIndex(); }
+    try { accDedupNames(); } catch(e){}
   } catch(e){}
+}
+
+/* 同名账户去重：保留带密码 / Backup / 管理员的那条，另一条数据并入后打删除墓碑 */
+function accDedupNames(){
+  try {
+    var l = accList();
+    if (l.length < 2) return false;
+    function score(a){
+      var s = 0;
+      if (a.pw) s += 4;
+      if ((a.tags || []).indexOf("backup") >= 0) s += 2;
+      if (a.admin) s += 2;
+      return s;
+    }
+    var byName = {}, drop = [], i, j;
+    for (i = 0; i < l.length; i++){
+      var a = l[i], k = String(a.name || "").trim();
+      if (!k) continue;
+      var b = byName[k];
+      if (!b){ byName[k] = a; continue; }
+      var sa = score(a), sb = score(b), keep, gone;
+      if (sa > sb){ keep = a; gone = b; }
+      else if (sa < sb){ keep = b; gone = a; }
+      else {
+        var ta = Number(a.ts) || 0, tb = Number(b.ts) || 0;
+        keep = (ta && tb) ? (ta <= tb ? a : b) : b;
+        gone = (keep === a) ? b : a;
+      }
+      mergeAccLocal(gone.id, keep.id);
+      drop.push(gone.id);
+      byName[k] = keep;
+    }
+    if (!drop.length) return false;
+    var dm = delMap(), out = [], cur = curAccId(), newCur = cur;
+    for (i = 0; i < l.length; i++){
+      if (drop.indexOf(l[i].id) >= 0){
+        dm[l[i].id] = Date.now();
+        if (l[i].id === cur){
+          for (j = 0; j < l.length; j++){
+            if (l[j].id !== l[i].id && String(l[j].name || "").trim() === String(l[i].name || "").trim()){
+              newCur = l[j].id; break;
+            }
+          }
+        }
+        continue;
+      }
+      out.push(l[i]);
+    }
+    saveDelMap(dm);
+    accSaveList(out);
+    if (newCur !== cur){
+      localStorage.setItem(CUR_ACC, newCur);
+      try { render(); } catch(e){}
+    }
+    try { renderAccList(); } catch(e){}
+    try { refreshAccName(); } catch(e){}
+    accPushNow();
+    try { toast("已合并同名的重复账户"); } catch(e){}
+    return true;
+  } catch(e){ return false; }
 }
 
 function mergeAccLocal(fromId, toId){
@@ -5079,8 +5140,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.95";
-var BUILD_TS = 1797068358374;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "5.96";
+var BUILD_TS = 1797068640963;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
