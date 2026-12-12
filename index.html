@@ -319,14 +319,13 @@ table.vtab td:first-child{padding-left:6px;text-align:left;font-size:11px;font-v
 .vcard-head .vt .sec{font-size:13px;font-weight:400;color:#5a6b80;margin-left:6px}
 .vcard-head > span:last-child{font-size:11.5px;color:#7C8DA6}
 .vcard .empty{padding:14px 0}
-.vmini-head{display:grid;grid-template-columns:52px repeat(4,1fr);gap:5px;font-size:10.5px;color:#8a99ab;padding:8px 0 5px;border-bottom:1px solid #E3EBF5;align-items:end}
-.vmini-head span{text-align:center}
-.vmini-head span:first-child{text-align:left}
-.vmini-head i{display:block;font-style:normal;font-size:8px;line-height:1.15;color:#aab6c6;margin-top:1px}
-.vmini-row{display:grid;grid-template-columns:52px repeat(4,1fr);gap:5px;font-size:12.5px;padding:7px 0;border-bottom:1px solid #F0F4F9;color:#12233d}
-.vmini-row:last-child{border-bottom:none}
-.vmini-row span{text-align:center;font-variant-numeric:tabular-nums}
-.vmini-row span:first-child{text-align:left;font-size:11.5px;color:#5a6b80}
+table.vmini{width:100%;table-layout:fixed;border-collapse:collapse}
+table.vmini th{font-size:10px;color:#8a99ab;font-weight:400;padding:9px 1px 6px;border-bottom:1px solid #E3EBF5;text-align:center;vertical-align:top;line-height:1.3;overflow-wrap:anywhere;white-space:nowrap}
+table.vmini th:first-child{text-align:left;padding-left:0}
+table.vmini th i{display:block;font-style:normal;font-size:8px;line-height:1.1;color:#aab6c6;margin-top:2px;overflow-wrap:anywhere;white-space:normal;min-height:9px}
+table.vmini td{font-size:12.5px;text-align:center;padding:8px 2px;border-bottom:1px solid #F0F4F9;color:#12233d;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+table.vmini tbody tr:last-child td{border-bottom:none}
+table.vmini td:first-child{text-align:left;font-size:11.5px;color:#5a6b80}
 </style>
 </head>
 <body>
@@ -4827,17 +4826,18 @@ function renderCalcHist(){
       return it.sn + ' <b>' + (calcPct(r0[it.k], base0) || '—') + '</b>';
     }).join('　');
   }
-  var head = '<div class="vmini-head"><span>日期</span>' + CALC_ITEMS.map(function(it){
-    return '<span>' + it.cn + '<i>' + it.en + '</i></span>';
-  }).join('') + '</div>';
+  var cols = '<colgroup><col style="width:17%"><col style="width:20%"><col style="width:17%"><col style="width:20%"><col style="width:26%"></colgroup>';
+  var head = '<thead><tr><th>日期<i>&nbsp;</i></th>' + CALC_ITEMS.map(function(it){
+    return '<th>' + it.cn + '<i>' + it.en + '</i></th>';
+  }).join('') + '</tr></thead>';
   var rows = ds.map(function(d){
     var rec = all[d] || {};
     var b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
-    return '<div class="vmini-row"><span>' + esc(fmtMD(d)) + '</span>' + CALC_ITEMS.map(function(it){
-      return '<span>' + (calcPct(rec[it.k], base) || '—') + '</span>';
-    }).join('') + '</div>';
+    return '<tr><td>' + esc(fmtMD(d)) + '</td>' + CALC_ITEMS.map(function(it){
+      return '<td>' + (calcPct(rec[it.k], base) || '—') + '</td>';
+    }).join('') + '</tr>';
   }).join('');
-  wrap.innerHTML = head + rows;
+  wrap.innerHTML = '<table class="vmini">' + cols + head + '<tbody>' + rows + '</tbody></table>';
 }
 function buildValueTableHTML(){
   var ds = calcDatesInRange(), all = calcStoreAll();
@@ -4946,8 +4946,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.87";
-var BUILD_TS = 1797064809540;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "5.88";
+var BUILD_TS = 1797065271716;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
