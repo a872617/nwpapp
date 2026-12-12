@@ -4429,7 +4429,7 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.71";
+var CUR_VER = "5.72";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
@@ -4613,7 +4613,7 @@ function doUpdate(){
 })();
 /* 网页端注册 Service Worker：Chrome/Edge 才能出现「安装应用」 */
 try {
-  if (!window.Android && "serviceWorker" in navigator && location.protocol.indexOf("http") === 0){
+  if ((window.__WEB_MODE || !window.Android) && "serviceWorker" in navigator && location.protocol.indexOf("http") === 0){
     window.addEventListener("load", function(){
       navigator.serviceWorker.register("sw.js").catch(function(){});
     });
