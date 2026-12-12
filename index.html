@@ -40,8 +40,7 @@ main.content{padding:10px 14px}
 
 /* 录入卡片 */
 .form-card{background:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 2px 10px rgba(19,50,92,.08)}
-.tab{position:relative}
-.exp-tag{position:absolute;top:1px;left:calc(50% + 12px);font-style:normal;font-size:9px;line-height:1;padding:2px 4px;border-radius:6px;background:#F97316;color:#fff;font-weight:700;letter-spacing:.2px;transform:scale(.92)}
+.exp-mini{display:inline-block;margin-left:5px;font-style:normal;font-size:9px;line-height:1;padding:2px 4px;border-radius:5px;background:#F97316;color:#fff;font-weight:700;vertical-align:1px}
 .ocr-btn{border:1px solid #D9E3F0;background:#F4F8FD;color:#13325C;font-size:12px;font-weight:600;border-radius:999px;padding:5px 11px;cursor:pointer}
 #ocrModal{position:fixed;inset:0;background:rgba(10,20,35,.55);display:none;z-index:320;padding:14px;overflow:auto}
 #ocrModal .oc-card{background:#fff;border-radius:14px;max-width:480px;margin:24px auto;padding:14px}
@@ -318,7 +317,7 @@ textarea{min-height:44px;resize:vertical}
 
     <section id="panel-input" hidden>
       <div class="form-card">
-        <div class="fc-head"><span>当前录入</span><button type="button" class="ocr-btn" onclick="ocrPick()">识图填表</button></div>
+        <div class="fc-head"><span>当前录入</span><button type="button" class="ocr-btn" onclick="ocrPick()">识图填表<em class="exp-mini">实验性</em></button></div>
         <label class="wide" style="margin-top:0">标题（官方版表头）<input id="repTitle" type="text" placeholder="例如：PS 800" oninput="saveRepTitle(this.value)"></label>
         <div class="fc-grid" style="margin-top:7px">
           <label>日期<input id="date" type="date"></label>
@@ -387,7 +386,7 @@ textarea{min-height:44px;resize:vertical}
 </div>
 
 <nav class="tabs">
-  <button class="tab on" data-tab="input" onclick="switchTab('input')"><i>⊕</i><span>录入</span><em class="exp-tag">实验性</em></button>
+  <button class="tab on" data-tab="input" onclick="switchTab('input')"><i>⊕</i><span>录入</span></button>
   <button class="tab" data-tab="history" onclick="switchTab('history')"><i>▤</i><span>历史</span></button>
   <button class="tab" data-tab="report" onclick="switchTab('report')"><i>◉</i><span>报表</span></button>
 </nav>
@@ -1512,7 +1511,7 @@ function setEditHead(on){
     h.innerHTML = '编辑已有记录 <span class="fc-edit-tag">编辑中</span>';
     h.classList.add("editing");
   } else {
-    h.innerHTML = '当前录入 <button type="button" class="ocr-btn" onclick="ocrPick()">识图填表</button>';
+    h.innerHTML = '当前录入 <button type="button" class="ocr-btn" onclick="ocrPick()">识图填表<em class="exp-mini">实验性</em></button>';
     h.classList.remove("editing");
   }
 }
@@ -4429,7 +4428,7 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.72";
+var CUR_VER = "5.73";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
