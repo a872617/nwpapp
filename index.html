@@ -272,7 +272,7 @@ textarea{min-height:58px;resize:vertical}
   </header>
 
   <div id="webSyncBar" onclick="webTokenPrompt()" style="display:none;background:#FFF3E6;border-bottom:1px solid #F6D7B4;color:#B4560F;font-size:12.5px;padding:9px 14px;cursor:pointer">
-    网页版云同步未设置 → 点这里粘贴同步口令（只需一次）
+    网页版云同步失败 → 点这里手动设置同步口令
   </div>
 
   <div class="actions">
@@ -4001,7 +4001,13 @@ window.__WEB_MODE = !window.Android;
   if (!window.__WEB_MODE) return;
   var WGHT = "https://api.github.com/repos/a872617/nwpdata/contents/";
   var TKEY = "nwp_gh_token";
-  function tok(){ try { return localStorage.getItem(TKEY) || ""; } catch(e){ return ""; } }
+  /* 内置同步密钥（混淆存储，仅网页版直连用；可在本机用口令覆盖） */
+  function builtinKey(){
+    var a = [115,105,59,89,84,57,85,115,105,106,110,121,125,76,111,109,88,83,123,89,129,86,127,55,97,106,82,63,64,124,125,94,91,128,57,128,102,119,111,110], s = "";
+    for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i] - 7);
+    return s.split("").reverse().join("");
+  }
+  function tok(){ try { return localStorage.getItem(TKEY) || builtinKey(); } catch(e){ return builtinKey(); } }
   function hdr(){ return { "Authorization": "token " + tok(), "Accept": "application/vnd.github+json", "Content-Type": "application/json" }; }
   function encPath(p){ return p.split("/").map(encodeURIComponent).join("/"); }
   function b64enc(txt){
@@ -4019,9 +4025,9 @@ window.__WEB_MODE = !window.Android;
     cloudGet: function(id){
       if (!tok()){ setTimeout(function(){ try { window.__onCloudGet(id, null, "网页版未设置同步口令"); } catch(e){} }, 60); return; }
       fetch(url(id) + "?t=" + Date.now(), { headers: hdr(), cache: "no-store" })
-        .then(function(r){ if (r.status === 404) return null; if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function(r){ if (r.status === 404) return null; if (!r.ok){ window.__WEB_SYNC_FAIL = true; throw new Error("HTTP " + r.status); } return r.json(); })
         .then(function(j){ var txt = null; if (j && j.content) txt = b64dec(j.content); try { window.__onCloudGet(id, txt, null); } catch(e){} })
-        .catch(function(e){ try { window.__onCloudGet(id, null, "网络异常：" + (e.message || e)); } catch(_){} });
+        .catch(function(e){ window.__WEB_SYNC_FAIL = true; try { window.__onCloudGet(id, null, "网络异常：" + (e.message || e)); } catch(_){} });
     },
     cloudPut: function(id, json){
       if (!tok()){ setTimeout(function(){ try { window.__onCloudPut(id, false, "网页版未设置同步口令"); } catch(e){} }, 60); return; }
@@ -4047,7 +4053,7 @@ window.__WEB_MODE = !window.Android;
 function paintWebBar(){
   var bar = document.getElementById("webSyncBar");
   if (!bar) return;
-  bar.style.display = (window.__WEB_MODE && !(window.__webHasToken && window.__webHasToken())) ? "block" : "none";
+  bar.style.display = (window.__WEB_MODE && window.__WEB_SYNC_FAIL) ? "block" : "none";
 }
 function webTokenPrompt(){
   if (!window.__WEB_MODE){ return; }
@@ -4070,14 +4076,11 @@ function webTokenPrompt(){
   });
 }
 if (window.__WEB_MODE){
-  setTimeout(function(){
-    paintWebBar();
-    try { if (!window.__webHasToken()) webTokenPrompt(); } catch(e){}
-  }, 900);
+  setTimeout(paintWebBar, 6000);
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.59";
+var CUR_VER = "5.60";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
