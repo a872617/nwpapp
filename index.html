@@ -823,6 +823,7 @@ function cloudPayload(){
   var ts = Date.now();
   localStorage.setItem(K(ACC_TS), String(ts));
   return JSON.stringify({ v: 1, pv: CUR_VER, ts: ts, acc: curAccId(), name: (curAcc() || {}).name || "", main: load(), trash: loadTrash(), snaps: loadSnaps(),
+    calc: calcStoreAll(),
     title: (function(){ try { return localStorage.getItem("nwp_rep_title") || ""; } catch(e){ return ""; } })(),
     titleTs: (function(){ try { return Number(localStorage.getItem("nwp_rep_title_ts")) || 0; } catch(e){ return 0; } })() });
 }
@@ -897,6 +898,22 @@ function mergeSnapList(a, b){
   out.sort(function(x, y){ return (Number(y.time) || 0) - (Number(x.time) || 0); });
   return out.slice(0, SNAP_MAX);
 }
+/* 计算页数值：按日期取 at 更新的一方 */
+function mergeCalcMap(a, b){
+  var out = {}, k;
+  function put(o){
+    if (!o || typeof o !== "object") return;
+    for (k in o){
+      if (!Object.prototype.hasOwnProperty.call(o, k)) continue;
+      var x = o[k];
+      if (!x || typeof x !== "object") continue;
+      var old = out[k];
+      if (!old || (Number(x.at) || 0) >= (Number(old.at) || 0)) out[k] = x;
+    }
+  }
+  put(a); put(b);
+  return out;
+}
 
 window.__onCloudGet = function(id, json, msg){
   try {
@@ -917,16 +934,22 @@ window.__onCloudGet = function(id, json, msg){
     var mergedMain = mergeMainList(localMain, localTrash, d.main || [], d.trash || [], remoteTs);
     var mergedTrash = mergeTrashList(localTrash, d.trash || []);
     var mergedSnaps = mergeSnapList(localSnaps, d.snaps || []);
+    var localCalc = calcStoreAll(), remoteCalc = (d.calc && typeof d.calc === "object") ? d.calc : {};
+    var mergedCalc = mergeCalcMap(remoteCalc, localCalc);
 
     var changed = JSON.stringify(mergedMain) !== JSON.stringify(localMain)
                || JSON.stringify(mergedTrash) !== JSON.stringify(localTrash)
-               || JSON.stringify(mergedSnaps) !== JSON.stringify(localSnaps);
+               || JSON.stringify(mergedSnaps) !== JSON.stringify(localSnaps)
+               || JSON.stringify(mergedCalc) !== JSON.stringify(localCalc);
 
     if (changed){
       localStorage.setItem(K(KEY), JSON.stringify(mergedMain));
       localStorage.setItem(K(TKEY), JSON.stringify(mergedTrash));
       localStorage.setItem(K(SNAP_KEY), JSON.stringify(mergedSnaps));
+      try { localStorage.setItem(K(CALC_KEY_BASE), JSON.stringify(mergedCalc)); } catch(e){}
       render();
+      try { renderCalcHist(); } catch(e){}
+      try { calcTouch(); } catch(e){}
       try { renderGroups(); } catch(e){}
       try { renderBackupSelect(); } catch(e){}
       toast("已合并云端数据（按记录取最新）");
@@ -947,7 +970,8 @@ window.__onCloudGet = function(id, json, msg){
     localStorage.setItem(K(ACC_TS), String(Math.max(remoteTs, localTs)));
 
     /* 本机有云端没有的记录/回收项 → 回推合并结果 */
-    if (mergedMain.length > (d.main || []).length || mergedTrash.length > (d.trash || []).length){
+    if (mergedMain.length > (d.main || []).length || mergedTrash.length > (d.trash || []).length
+        || Object.keys(mergedCalc).length > Object.keys(remoteCalc).length){
       setAccStatus(legacy ? "云端是旧版数据，正在修复…" : "已合并，正在回传…");
       cloudQueue();
     } else if (legacy){
@@ -4651,6 +4675,7 @@ function calcStoreSet(d, soak, sb, alarm, outv){
   else all[d] = o;
   try { localStorage.setItem(K(CALC_KEY_BASE), JSON.stringify(all)); } catch(e){}
   try { renderCalcHist(); } catch(e){}
+  try { cloudQueue(); } catch(e){}
 }
 function calcDatesDesc(){
   var all = calcStoreAll(), ds = Object.keys(all);
@@ -4946,8 +4971,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.88";
-var BUILD_TS = 1797065271716;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "5.89";
+var BUILD_TS = 1797066208390;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
