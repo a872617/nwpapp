@@ -271,9 +271,6 @@ textarea{min-height:58px;resize:vertical}
     <button class="ab-avatar" id="accAvBtn" onclick="openAcc()" title="账户">默</button>
   </header>
 
-  <div id="webSyncBar" onclick="webTokenPrompt()" style="display:none;background:#FFF3E6;border-bottom:1px solid #F6D7B4;color:#B4560F;font-size:12.5px;padding:9px 14px;cursor:pointer">
-    网页版云同步失败 → 点这里手动设置同步口令
-  </div>
 
   <div class="actions">
     <button class="act-pill" onclick="switchTab('input')">新增</button>
@@ -4048,39 +4045,10 @@ window.__WEB_MODE = !window.Android;
     setHotUrl: function(){}, openUrl: function(u){ try { window.open(u, "_blank"); } catch(e){} }
   };
   window.__webHasToken = function(){ return !!tok(); };
-  window.__setWebToken = function(t){ try { localStorage.setItem(TKEY, String(t || "").trim()); } catch(e){} paintWebBar(); };
 })();
-function paintWebBar(){
-  var bar = document.getElementById("webSyncBar");
-  if (!bar) return;
-  bar.style.display = (window.__WEB_MODE && window.__WEB_SYNC_FAIL) ? "block" : "none";
-}
-function webTokenPrompt(){
-  if (!window.__WEB_MODE){ return; }
-  var cur = "";
-  try { cur = localStorage.getItem("nwp_gh_token") || ""; } catch(e){}
-  openAsk("网页版云同步口令", [{ placeholder: "粘贴同步口令（ghp_ 开头）", value: cur }], function(v){
-    var t = String(v[0] || "").trim();
-    if (!t){ return false; }
-    window.__setWebToken(t);
-    try { localStorage.removeItem("nwp_first_sync"); } catch(e){}
-    toast("同步口令已保存，正在拉取云端数据…");
-    setTimeout(function(){
-      try { window.Android.cloudGet("__accounts"); } catch(e){}
-      setTimeout(function(){
-        try { cloudPull(); } catch(e){}
-        try { Android.cloudGet("__accounts"); } catch(e){}
-      }, 1200);
-    }, 300);
-    return true;
-  });
-}
-if (window.__WEB_MODE){
-  setTimeout(paintWebBar, 6000);
-}
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.61";
+var CUR_VER = "5.62";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
