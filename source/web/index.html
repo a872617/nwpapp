@@ -1674,17 +1674,16 @@ function offPaintStage(ctx, y0, o, units, grand, withTotal){
     ctx.fillStyle = o.subBg; ctx.fillRect(MARGIN, y, TW, u.subH);
     var sy2 = y + u.subH / 2 + 0.5;
     center("小计", (xs[0] + xs[1]) / 2, sy2, offF("700", 10.5), o.navy);
-    center(u.sec === "白班" ? "白" : "夜", (xs[1] + xs[2]) / 2, sy2, offF("700", 10.5), o.navy);
+    center(u.sec, (xs[1] + xs[2]) / 2, sy2, offF("700", 10), o.navy, (xs[2] - xs[1]) - 2);
     center(offShiftOf(u.block, u.sec), (xs[2] + xs[3]) / 2, sy2, offF("700", 10.5), o.navy);
     if (u.mN > 0){
       center("总数 " + offNum2(u.mSum), (xs[3] + xs[4]) / 2, y + u.subH / 2 - 6.5, offF("700", 10), o.navy, (xs[4] - xs[3]) - 3);
       center("平均 " + u.avg, (xs[3] + xs[4]) / 2, y + u.subH / 2 + 7, offF("700", 9), o.navy, (xs[4] - xs[3]) - 3);
     }
-    center(numFmt(u.sR), (xs[4] + xs[5]) / 2, sy2, offF("700", 10.5), o.navy);
-    center(numFmt(u.sP), (xs[5] + xs[6]) / 2, sy2, offF("700", 10.5), o.navy);
-    var lh2 = o.LINE_H, n2 = u.subLines.length;
-    var sy3 = y + (u.subH - n2 * lh2) / 2 + lh2 / 2 + 0.5;
-    u.subLines.forEach(function(ln, li){ center(ln, (xs[6] + xs[7]) / 2, sy3 + li * lh2, offF("700", 9.5), o.navy, (xs[7] - xs[6]) - 6); });
+    center("总数 " + numFmt(u.sR), (xs[4] + xs[5]) / 2, y + u.subH / 2 - 6.5, offF("700", 9.5), o.navy, (xs[5] - xs[4]) - 3);
+    center("平均 " + numFmt(Math.round(u.sR / Math.max(1, u.rows.length) * 10) / 10), (xs[4] + xs[5]) / 2, y + u.subH / 2 + 7, offF("700", 8.5), o.navy, (xs[5] - xs[4]) - 3);
+    center("总数 " + numFmt(u.sP), (xs[5] + xs[6]) / 2, y + u.subH / 2 - 6.5, offF("700", 9.5), o.navy, (xs[6] - xs[5]) - 3);
+    center("平均 " + numFmt(Math.round(u.sP / Math.max(1, u.rows.length) * 10) / 10), (xs[5] + xs[6]) / 2, y + u.subH / 2 + 7, offF("700", 8.5), o.navy, (xs[6] - xs[5]) - 3);
     hline(MARGIN, MARGIN + TW, y + u.subH, "#D6DEEA");
     y += u.subH;
   });
@@ -1693,7 +1692,7 @@ function offPaintStage(ctx, y0, o, units, grand, withTotal){
     ctx.fillStyle = o.totalBg; ctx.fillRect(MARGIN, y, TW, o.TOTAL_H);
     var ty = y + o.TOTAL_H / 2 + 0.5;
     center("总计", (xs[0] + xs[1]) / 2, ty, offF("700", 10.5), "#8a3b1e");
-    center("", (xs[1] + xs[2]) / 2, ty, offF("700", 10.5), o.navy);
+    center("全部", (xs[1] + xs[2]) / 2, ty, offF("700", 10), "#8a3b1e", (xs[2] - xs[1]) - 2);
     center("", (xs[2] + xs[3]) / 2, ty, offF("700", 10.5), o.navy);
     if (grand.avg){
       center("总数 " + offNum2(grand.mSum), (xs[3] + xs[4]) / 2, y + o.TOTAL_H / 2 - 6.5, offF("700", 10), "#8a3b1e", (xs[4] - xs[3]) - 3);
@@ -1701,8 +1700,10 @@ function offPaintStage(ctx, y0, o, units, grand, withTotal){
     } else {
       center("总数 -", (xs[3] + xs[4]) / 2, ty, offF("700", 10), "#8a3b1e");
     }
-    center(numFmt(grand.r), (xs[4] + xs[5]) / 2, ty, offF("700", 10.5), "#8a3b1e");
-    center(numFmt(grand.p), (xs[5] + xs[6]) / 2, ty, offF("700", 10.5), "#8a3b1e");
+    center("总数 " + numFmt(grand.r), (xs[4] + xs[5]) / 2, ty - 6.5, offF("700", 9.5), "#8a3b1e", (xs[5] - xs[4]) - 3);
+    center("平均 " + numFmt(grand.rAvg), (xs[4] + xs[5]) / 2, ty + 7, offF("700", 8.5), "#8a3b1e", (xs[5] - xs[4]) - 3);
+    center("总数 " + numFmt(grand.p), (xs[5] + xs[6]) / 2, ty - 6.5, offF("700", 9.5), "#8a3b1e", (xs[6] - xs[5]) - 3);
+    center("平均 " + numFmt(grand.pAvg), (xs[5] + xs[6]) / 2, ty + 7, offF("700", 8.5), "#8a3b1e", (xs[6] - xs[5]) - 3);
     center("", (xs[6] + xs[7]) / 2, ty, offF("700", 10.5), o.navy);
     hline(MARGIN, MARGIN + TW, y + o.TOTAL_H, "#D6DEEA");
     y += o.TOTAL_H;
@@ -1755,7 +1756,13 @@ function offGrand(rep, stages){
       });
     });
   });
-  return { r: R, p: P, mSum: mSum, mN: mN, avg: mN ? (Math.round(mSum / mN * 10) / 10).toFixed(1) : "" };
+  var days = 0;
+  stages.forEach(function(stage){ stage.forEach(function(block){
+    ["白班", "夜班"].forEach(function(sec){ var map = rep.dayMap[sec]; block.forEach(function(d){ if (map[d]) days++; }); });
+  }); });
+  days = Math.max(1, days);
+  return { r: R, p: P, mSum: mSum, mN: mN, rAvg: Math.round(R / days * 10) / 10, pAvg: Math.round(P / days * 10) / 10,
+    avg: mN ? (Math.round(mSum / mN * 10) / 10).toFixed(1) : "" };
 }
 function offBuildPage(rep, stage, o, grand, withTotal, H){
   var dpr = o.dpr;
@@ -1852,10 +1859,10 @@ function buildReportHTMLOfficial(rep){
       }
       grandR += sR; grandP += sP;
       var rng = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + "-" + fmtMD(block[block.length - 1]);
-      h += '<tr style="background:#D9E1F2;font-weight:700;color:#13325C"><td style="text-align:center">小计</td><td style="text-align:center">' + (sec === "白班" ? "白" : "夜") + '</td><td style="text-align:center">' + esc(offShiftOf(block, sec)) + '</td><td style="text-align:center">' + (mN ? ("总数 " + offNum2(mSum) + '<br><span style="font-size:9.5px">平均 ' + (Math.round(mSum / mN * 10) / 10).toFixed(1) + '</span>') : "") + '</td><td style="text-align:center">' + numFmt(sR) + '</td><td style="text-align:center">' + numFmt(sP) + '</td><td style="text-align:center">' + rng + " " + sec + dayRows2 + '天合计</td></tr>';
+      h += '<tr style="background:#D9E1F2;font-weight:700;color:#13325C"><td style="text-align:center">小计</td><td style="text-align:center">' + sec + '</td><td style="text-align:center">' + esc(offShiftOf(block, sec)) + '</td><td style="text-align:center">' + (mN ? ("总数 " + offNum2(mSum) + '<br><span style="font-size:9.5px">平均 ' + (Math.round(mSum / mN * 10) / 10).toFixed(1) + '</span>') : "") + '</td><td style="text-align:center">总数 ' + numFmt(sR) + '<br><span style="font-size:9.5px">平均 ' + numFmt(Math.round(sR / Math.max(1, dayRows2) * 10) / 10) + '</span></td><td style="text-align:center">总数 ' + numFmt(sP) + '<br><span style="font-size:9.5px">平均 ' + numFmt(Math.round(sP / Math.max(1, dayRows2) * 10) / 10) + '</span></td><td></td></tr>';
     });
   });
-  h += '<tr style="background:#FCE4D6;font-weight:700;color:#8a3b1e"><td style="text-align:center">总计</td><td></td><td></td><td style="text-align:center">总数 ' + (function(){ var s=0,n=0; rep.groups.forEach(function(b){["白班","夜班"].forEach(function(sec){ var map=rep.dayMap[sec]; b.forEach(function(d){ var r=map[d]; if(r){ var v=offMachineNum(r); if(!isNaN(v)){s+=v;n++;} } }); }); }); window.__gT=s; window.__gN=n; return n? offNum2(s) : "-"; })() + '<br><span style="font-size:9.5px">平均 ' + (window.__gN ? (Math.round(window.__gT/window.__gN*10)/10).toFixed(1) : "-") + '</span></td><td style="text-align:center">' + numFmt(grandR) + '</td><td style="text-align:center">' + numFmt(grandP) + '</td><td></td></tr>';
+  h += '<tr style="background:#FCE4D6;font-weight:700;color:#8a3b1e"><td style="text-align:center">总计</td><td style="text-align:center">全部</td><td></td><td style="text-align:center">总数 ' + (function(){ var s=0,n=0; rep.groups.forEach(function(b){["白班","夜班"].forEach(function(sec){ var map=rep.dayMap[sec]; b.forEach(function(d){ var r=map[d]; if(r){ var v=offMachineNum(r); if(!isNaN(v)){s+=v;n++;} } }); }); }); window.__gT=s; window.__gN=n; return n? offNum2(s) : "-"; })() + '<br><span style="font-size:9.5px">平均 ' + (window.__gN ? (Math.round(window.__gT/window.__gN*10)/10).toFixed(1) : "-") + '</span></td><td style="text-align:center">总数 ' + numFmt(grandR) + '<br><span style="font-size:9.5px">平均 ' + numFmt(Math.round(grandR / Math.max(1, (function(){ var n=0; rep.groups.forEach(function(b){["白班","夜班"].forEach(function(sec){ var map=rep.dayMap[sec]; b.forEach(function(d){ if(map[d]) n++; }); }); }); return n; })()) * 10) / 10) + '</span></td><td style="text-align:center">总数 ' + numFmt(grandP) + '<br><span style="font-size:9.5px">平均 ' + numFmt(Math.round(grandP / Math.max(1, (function(){ var n=0; rep.groups.forEach(function(b){["白班","夜班"].forEach(function(sec){ var map=rep.dayMap[sec]; b.forEach(function(d){ if(map[d]) n++; }); }); }); return n; })()) * 10) / 10) + '</span></td><td></td></tr>';
   h += '</tbody></table>';
   return h;
 }
@@ -2865,20 +2872,26 @@ function buildXlsx(rep){
           gR += sR; gP += sP; gMS += mSum; gMN += mN;
           var rng = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + "-" + fmtMD(block[block.length - 1]);
           addRow([
-            cell("A", "小计", "s", 25), cell("B", sec === "白班" ? "白" : "夜", "s", 25),
+            cell("A", "小计", "s", 25), cell("B", sec, "s", 25),
             cell("C", offShiftOf(block, sec), "s", 25),
             cell("D", mN ? ("总数 " + offNum2(mSum) + "\n平均 " + (Math.round(mSum / mN * 10) / 10).toFixed(1)) : "", "s", 29),
-            cell("E", sR, "n", 15), cell("F", sP, "n", 15),
-            cell("G", rng + " " + sec + dayRows + "天合计", "s", 25)
-          ], mN ? 34 : 24);
+            cell("E", "总数 " + numFmt(sR) + "\n平均 " + numFmt(Math.round(sR / Math.max(1, dayRows) * 10) / 10), "s", 29),
+            cell("F", "总数 " + numFmt(sP) + "\n平均 " + numFmt(Math.round(sP / Math.max(1, dayRows) * 10) / 10), "s", 29),
+            cell("G", "", "s", 25)
+          ], 34);
         });
       });
       if (pi < oPages.length - 1) breaks.push(rows.length);
     });
+    var gDays = 0;
+    oPages.forEach(function(pg){ pg.forEach(function(bk){ ["白班","夜班"].forEach(function(sec){ var map = rep.dayMap[sec]; bk.forEach(function(dd){ if (map[dd]) gDays++; }); }); }); });
+    gDays = Math.max(1, gDays);
     addRow([
-      cell("A", "总计", "s", 26), cell("B", "", "s", 26), cell("C", "", "s", 26),
+      cell("A", "总计", "s", 26), cell("B", "全部", "s", 26), cell("C", "", "s", 26),
       cell("D", gMN ? ("总数 " + offNum2(gMS) + "\n平均 " + (Math.round(gMS / gMN * 10) / 10).toFixed(1)) : "总数 -\n平均 -", "s", 28),
-      cell("E", gR, "n", 27), cell("F", gP, "n", 27), cell("G", "", "s", 26)
+      cell("E", "总数 " + numFmt(gR) + "\n平均 " + numFmt(Math.round(gR / gDays * 10) / 10), "s", 28),
+      cell("F", "总数 " + numFmt(gP) + "\n平均 " + numFmt(Math.round(gP / gDays * 10) / 10), "s", 28),
+      cell("G", "", "s", 26)
     ], 34);
     merges.push("B" + rows.length + ":C" + rows.length);
   } else if (PORT){
@@ -3971,7 +3984,7 @@ function renderGroups(){
 }
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "5.53";
+var CUR_VER = "5.54";
 var BUILD_TS = 1796334742616;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
