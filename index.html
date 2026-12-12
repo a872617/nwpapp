@@ -399,7 +399,7 @@ table.vmini td .cact.dl{color:#B23A48}
       <div class="form-card">
         <div class="fc-head"><span>数值折算</span><span style="display:flex;gap:6px"><button type="button" class="ocr-btn" onclick="ocrPickCalc()">识图填表<em class="exp-mini">实验性</em></button><button type="button" class="ocr-btn" onclick="calcBlank()">刷新</button></span></div>
         <div class="fc-grid" style="margin-top:0">
-          <label>日期<input id="calcDate" type="date" onchange="calcBlank()"></label>
+          <label>日期<input id="calcDate" type="date" onchange="calcBlank();calcDateToInput()"></label>
           <label>基数（100 − Dev Engineering − Standby）<input id="calcBase" type="text" readonly placeholder="—"></label>
         </div>
         <div class="ci">
@@ -1632,12 +1632,15 @@ function parseOcrRow(text){
   if (out.real == null || out.machine == null || out.piece == null){
     var pool = [];
     lines.forEach(function(ln, i){ if (!used[i]){ var n = numsOf(ln); if (n.length) pool = pool.concat(n); } });
+    /* 年份残片（如 2026.12）既不是机台也不是结料 */
+    pool = pool.filter(function(n){ return !(n >= 1900 && n <= 2100 && n % 1 !== 0); });
     if (out.real == null && pool.length){
       var mx = Math.max.apply(null, pool);
       if (mx >= 100){ out.real = mx; pool = pool.filter(function(n){ return n !== mx; }); }
     }
     if (out.machine == null && pool.length){
-      var dec = pool.filter(function(n){ return n % 1 !== 0; });
+      /* 年份残片（如 2026.12）不是机台 */
+      var dec = pool.filter(function(n){ return n % 1 !== 0 && !(n >= 1900 && n <= 2100); });
       if (dec.length){
         out.machine = String(dec[0]);
         pool = pool.filter(function(n){ return String(n) !== out.machine; });
@@ -1677,7 +1680,10 @@ function ocrApply(){
     }).join("\n");
   }
   var p = parseOcrRow(txtRest);
-  if (p.date) document.getElementById("date").value = p.date;
+  /* 日期以「计算」页选择的为准，计算页没选才用识别到的 */
+  var cdv = (document.getElementById("calcDate") || {}).value || "";
+  if (cdv) document.getElementById("date").value = cdv;
+  else if (p.date) document.getElementById("date").value = p.date;
   if (p.daynight) document.getElementById("daynight").value = p.daynight;
   if (p.shift) document.getElementById("shift").value = p.shift;
   if (p.machine) document.getElementById("machine").value = p.machine;
@@ -5025,6 +5031,7 @@ function calcTouch(){
   if (el && el.style.display === 'block') calcSync();
 }
 function calcSync(){
+  try { calcDateToInput(); } catch(e){}
   var di = document.getElementById('calcDate');
   var d = di ? di.value : "";
   var b = calcBaseOfDate(d);
@@ -5091,6 +5098,13 @@ function calcParseVals(text){
   return out;
 }
 function ny(ln){ return !/soaking|soak|standby|alarm|output|tray|engineering/i.test(ln); }
+/* 录入页日期跟随计算页选择的日期（只在录入页为空或与旧值相同时跟，不硬覆盖手工改的） */
+function calcDateToInput(){
+  var cd = document.getElementById("calcDate"), di = document.getElementById("date");
+  if (!cd || !di || !cd.value) return;
+  di.value = cd.value;
+  window.__lastCalcDate = cd.value;
+}
 function calcApplyFromOcr(txt){
   var v = calcParseVals(txt);
   var got = [];
@@ -5152,6 +5166,7 @@ function switchTab(name){
     b.classList.toggle('on', b.dataset.tab===name);
   });
   if(name==='calc') calcBlank();
+  if(name==='input') { try { calcDateToInput(); } catch(e){} }
   if(name==='report') renderReportPanel();
   if(name==='history') { renderGroups(); renderCalcHist(); }
 }
@@ -5324,8 +5339,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.09";
-var BUILD_TS = 1797071728780;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.10";
+var BUILD_TS = 1797071966798;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
