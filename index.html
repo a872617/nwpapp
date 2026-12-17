@@ -833,7 +833,7 @@ function accInit(){
       var clash = false;
       for (var j = 0; j < l.length; j++) if (j !== i && l[j].id === nid) clash = true;
       if (clash) continue;
-      var bases = [KEY, TKEY_BASE, SNAP_BASE, ACC_TS];
+      var bases = [KEY, TKEY_BASE, SNAP_BASE, ACC_TS, MK_KEY, MK_LAST];
       for (var q = 0; q < bases.length; q++) {
         var v = localStorage.getItem(bases[q] + "__" + l[i].id);
         if (v !== null && localStorage.getItem(bases[q] + "__" + nid) === null) localStorage.setItem(bases[q] + "__" + nid, v);
@@ -887,7 +887,7 @@ function cloudPayload(){
   var ts = Date.now();
   localStorage.setItem(K(ACC_TS), String(ts));
   return JSON.stringify({ v: 1, pv: CUR_VER, ts: ts, acc: curAccId(), name: (curAcc() || {}).name || "", main: load(), trash: loadTrash(), snaps: loadSnaps(),
-    calc: calcStoreAll(), calcDel: calcDelMap(),
+    calc: calcStoreAll(), calcDel: calcDelMap(), machines: mkList(),
     title: (function(){ try { return localStorage.getItem(K("nwp_rep_title")) || ""; } catch(e){ return ""; } })(),
     titleTs: (function(){ try { return Number(localStorage.getItem(K("nwp_rep_title_ts"))) || 0; } catch(e){ return 0; } })() });
 }
@@ -962,6 +962,14 @@ function mergeSnapList(a, b){
   out.sort(function(x, y){ return (Number(y.time) || 0) - (Number(x.time) || 0); });
   return out.slice(0, SNAP_MAX);
 }
+/* 机台字典按 id 并集：同 id 以远端为准，本地独有机台保留 */
+function mergeMachineList(a, b){
+  var map = {}, out = [], k;
+  (a || []).forEach(function(x){ if (x && x.id) map[x.id] = x; });
+  (b || []).forEach(function(x){ if (x && x.id) map[x.id] = x; });
+  for (k in map) if (Object.prototype.hasOwnProperty.call(map, k) && map[k] && map[k].id) out.push(map[k]);
+  return out;
+}
 /* 计算页数值：按日期取 at 更新的一方，删除墓碑优先 */
 function mergeCalcMap(a, b, adel, bdel){
   var out = {}, dels = {}, k;
@@ -1014,12 +1022,15 @@ window.__onCloudGet = function(id, json, msg){
     var localCalcDel = calcDelMap(), remoteCalcDel = (d.calcDel && typeof d.calcDel === "object") ? d.calcDel : {};
     var mergedCalc = mergeCalcMap(remoteCalc, localCalc, remoteCalcDel, localCalcDel);
     var mergedCalcDel = mergeCalcMap.lastDel || {};
+    var localMach = mkList(), remoteMach = (d.machines && Array.isArray(d.machines)) ? d.machines : [];
+    var mergedMach = mergeMachineList(localMach, remoteMach);
 
     var changed = JSON.stringify(mergedMain) !== JSON.stringify(localMain)
                || JSON.stringify(mergedTrash) !== JSON.stringify(localTrash)
                || JSON.stringify(mergedSnaps) !== JSON.stringify(localSnaps)
                || JSON.stringify(mergedCalc) !== JSON.stringify(localCalc)
-               || JSON.stringify(mergedCalcDel) !== JSON.stringify(localCalcDel);
+               || JSON.stringify(mergedCalcDel) !== JSON.stringify(localCalcDel)
+               || JSON.stringify(mergedMach) !== JSON.stringify(localMach);
 
     if (changed){
       localStorage.setItem(K(KEY), JSON.stringify(mergedMain));
@@ -1027,6 +1038,7 @@ window.__onCloudGet = function(id, json, msg){
       localStorage.setItem(K(SNAP_KEY), JSON.stringify(mergedSnaps));
       try { localStorage.setItem(K(CALC_KEY_BASE), JSON.stringify(mergedCalc)); } catch(e){}
       try { localStorage.setItem(K(CALC_KEY_BASE + "_del"), JSON.stringify(mergedCalcDel)); } catch(e){}
+      if (JSON.stringify(mergedMach) !== JSON.stringify(localMach)) mkSave(mergedMach);
       render();
       try { renderCalcHist(); } catch(e){}
       try { calcTouch(); } catch(e){}
@@ -1052,7 +1064,8 @@ window.__onCloudGet = function(id, json, msg){
     /* 本机有云端没有的记录/回收项 → 回推合并结果 */
     if (mergedMain.length > (d.main || []).length || mergedTrash.length > (d.trash || []).length
         || Object.keys(mergedCalc).length > Object.keys(remoteCalc).length
-        || Object.keys(mergedCalcDel).length > Object.keys(remoteCalcDel).length){
+        || Object.keys(mergedCalcDel).length > Object.keys(remoteCalcDel).length
+        || mergedMach.length > remoteMach.length){
       setAccStatus(legacy ? "云端是旧版数据，正在修复…" : "已合并，正在回传…");
       cloudQueue();
     } else if (legacy){
@@ -1907,10 +1920,26 @@ function cancelEdit(){
 /* ===== 自建机台菜单 ===== */
 var MK_KEY = "nwp_machines", MK_LAST = "nwp_machine_last";
 function mkList(){
-  try { var a = JSON.parse(localStorage.getItem(MK_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  try {
+    var k = K(MK_KEY);
+    var raw = localStorage.getItem(k);
+    if (raw == null){
+      var g = localStorage.getItem(MK_KEY);
+      if (g != null){ localStorage.setItem(k, g); raw = g; }
+    }
+    var a = JSON.parse(raw || "[]");
+    return Array.isArray(a) ? a : [];
+  } catch (e) { return []; }
 }
-function mkSave(a){ localStorage.setItem(MK_KEY, JSON.stringify(a)); }
-function mkLastId(){ return localStorage.getItem(MK_LAST) || ""; }
+function mkSave(a){ localStorage.setItem(K(MK_KEY), JSON.stringify(a)); }
+function mkLastId(){
+  var v = localStorage.getItem(K(MK_LAST));
+  if (v == null){
+    var g = localStorage.getItem(MK_LAST);
+    if (g != null){ localStorage.setItem(K(MK_LAST), g); return g; }
+  }
+  return v || "";
+}
 function mkLastVal(){
   var id = mkLastId(), a = mkList();
   for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i].val;
@@ -1959,7 +1988,7 @@ function pickMachine(id){
   var a = mkList();
   for (var i = 0; i < a.length; i++) if (a[i].id === id){
     document.getElementById("machine").value = a[i].val;
-    localStorage.setItem(MK_LAST, id);
+    localStorage.setItem(K(MK_LAST), id);
     window.__mkSel = id;
     var tg = document.getElementById("mkNameTag");
     if (tg) tg.textContent = (a[i].name && String(a[i].name).trim() !== String(a[i].val)) ? String(a[i].name).trim() : "";
@@ -1999,7 +2028,7 @@ function editMachinePreset(id){
 function delMachinePreset(id){
   if (!confirm("删除这个机台选项？")) return;
   mkSave(mkList().filter(function(x){ return x.id !== id; }));
-  if (mkLastId() === id) localStorage.removeItem(MK_LAST);
+  if (mkLastId() === id) localStorage.removeItem(K(MK_LAST));
   renderMachinePick();
 }
 
@@ -4795,7 +4824,7 @@ function doRename(id, n){
     for (var c = 0; c < l.length; c++) if (l[c].id === nid && l[c] !== t) { clash = true; break; }
     if (clash) { alert("已有同名账户"); return; }
     /* 默认账户首次改名：生成独立 id，本地数据键迁移到新 id，再允许云端同步 */
-    var bases = [KEY, TKEY_BASE, SNAP_BASE, ACC_TS];
+    var bases = [KEY, TKEY_BASE, SNAP_BASE, ACC_TS, MK_KEY, MK_LAST];
     for (var b = 0; b < bases.length; b++){
       var v = localStorage.getItem(bases[b] + "__" + id);
       if (v !== null && localStorage.getItem(bases[b] + "__" + nid) === null) localStorage.setItem(bases[b] + "__" + nid, v);
@@ -5645,8 +5674,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.20";
-var BUILD_TS = 1797510724793;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.21";
+var BUILD_TS = 1797511291887;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
