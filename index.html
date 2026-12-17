@@ -806,6 +806,11 @@ function accIdOf(name){
   for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
   return "a" + h.toString(36);
 }
+/* 未改名的本地默认账户：不上云、不下载线上数据，改名生成独立 id 后才允许同步 */
+function isDefaultAcc(){
+  var a = curAcc();
+  return !a || String(a.name || "").trim() === "默认" || String(a.name || "").trim() === "";
+}
 function K(base){ var id = curAccId(); return id ? base + "__" + id : base; }
 function accInit(){
   if (!accList().length){
@@ -860,14 +865,14 @@ function scheduleRetry(){
   retryDelay = Math.min(300000, retryDelay * (retryCount === 0 ? 1 : 2));
   retryCount++;
   retryTimer = setTimeout(function(){
-    try { if (window.Android && Android.cloudPut && curAccId()) { Android.cloudPut(curAccId(), cloudPayload()); } }
+    try { if (window.Android && Android.cloudPut && curAccId() && !isDefaultAcc()) { Android.cloudPut(curAccId(), cloudPayload()); } }
     catch(e){ scheduleRetry(); }
   }, retryDelay);
   setAccStatus("同步失败，将于 " + Math.round(retryDelay/1000) + " 秒后重试");
 }
 function cloudQueue(){
   try {
-    if (!window.Android || !Android.cloudPut) return;
+    if (!window.Android || !Android.cloudPut || isDefaultAcc()) return;
     clearTimeout(cloudTimer);
     cloudTimer = setTimeout(function(){
       var id = curAccId();
@@ -1841,7 +1846,7 @@ function addRecord(forceCover){
   if (editingId !== null) {
     var idx = arr.findIndex(function(x){ return String(x.id) === String(editingId); });
     if (idx >= 0) {
-      Object.assign(arr[idx], { date: date, shift: shift, daynight: daynight, machine: m, mname: mname, real: real, piece: piece, eng: eng, standby: standby, remark: remark, updatedAt: Date.now() });
+      Object.assign(arr[idx], { date: date, shift: shift, daynight: daynight, machine: m, mname: mname, real: real, piece: piece, eng: eng, standby: standby, remark: remark, title: formTitleRaw(), updatedAt: Date.now() });
     }
   } else {
     var dup = null;
@@ -1854,10 +1859,10 @@ function addRecord(forceCover){
         return;
       }
       /* 自动提交：同日同班直接覆盖原记录 */
-      Object.assign(dup, { machine: m, mname: mname, real: real, piece: piece, eng: eng, standby: standby, remark: remark, updatedAt: Date.now() });
+      Object.assign(dup, { machine: m, mname: mname, real: real, piece: piece, eng: eng, standby: standby, remark: remark, title: formTitleRaw(), updatedAt: Date.now() });
       window.__autoCovered = 1;
     } else {
-      arr.push({ id: Date.now() + Math.random(), date: date, shift: shift, daynight: daynight, machine: m, mname: mname, real: real, piece: piece, eng: eng, standby: standby, remark: remark, updatedAt: Date.now() });
+      arr.push({ id: Date.now() + Math.random(), date: date, shift: shift, daynight: daynight, machine: m, mname: mname, real: real, piece: piece, eng: eng, standby: standby, remark: remark, title: formTitleRaw(), updatedAt: Date.now() });
     }
   }
   save(arr);
@@ -1884,6 +1889,8 @@ function editRecord(id){
   document.getElementById("eng").value = (r.eng === undefined || r.eng === "" || r.eng === null) ? "" : r.eng;
   document.getElementById("standby").value = (r.standby === undefined || r.standby === "" || r.standby === null) ? "" : r.standby;
   document.getElementById("remark").value = r.remark || "";
+  var rtEl = document.getElementById("repTitle");
+  if (rtEl) rtEl.value = recTitleRaw(r);
   updRemarkCount();
   document.getElementById("addBtn").textContent = "保存修改";
   document.getElementById("cancelBtn").style.display = "block";
@@ -2140,8 +2147,8 @@ var lastCanvas = null;
 var lastCanvases = [];
 var PAGE_GROUPS = 4;
 
-function buildReport(){
-  var arr = load();
+function buildReport(arrParam){
+  var arr = arrParam || load();
   var allDates = [];
   arr.forEach(function(r){ if (allDates.indexOf(r.date) < 0) allDates.push(r.date); });
   allDates.sort();
@@ -2166,6 +2173,18 @@ function buildReport(){
   }
   var dayMap = { "白班": bucket("白班"), "夜班": bucket("夜班") };
   return { arr: arr, allDates: allDates, calendar: calendar, groups: groups, dayMap: dayMap };
+}
+/* 按记录提交时的标题分组：每组标题独立，历史记录不被后续新标题覆盖 */
+function buildReportByTitle(){
+  var arr = load();
+  var buckets = {};
+  arr.forEach(function(r){ var t = recTitleRaw(r); (buckets[t] = buckets[t] || []).push(r); });
+  var out = [];
+  for (var t in buckets){
+    if (!Object.prototype.hasOwnProperty.call(buckets, t)) continue;
+    out.push({ title: t, rep: buildReport(buckets[t]) });
+  }
+  return out;
 }
 
 
@@ -2399,13 +2418,26 @@ function offTitle(){
   var t = offTitleRaw();
   return t.indexOf("区域") === 0 ? t : ("区域：" + t);
 }
+/* 每条记录独立保存提交时的标题；旧记录无 title 字段回退默认标题 */
+function formTitleRaw(){
+  var el = document.getElementById("repTitle");
+  var v = el ? (el.value || "") : "";
+  return String(v || "").trim() || OFF_DEFAULT_TITLE;
+}
+function recTitleRaw(r){
+  return (r && String(r.title || "").trim()) || OFF_DEFAULT_TITLE;
+}
+function recTitle(r){
+  var t = recTitleRaw(r);
+  return t.indexOf("区域") === 0 ? t : ("区域：" + t);
+}
 function offPages(){
   var rep = buildReport(), pages = [], PG = 2;
   for (var i = 0; i < rep.groups.length; i += PG) pages.push(rep.groups.slice(i, i + PG));
   return { rep: rep, pages: pages };
 }
-function offShiftOf(block, sec){
-  var map = buildReport().dayMap[sec];
+function offShiftOf(block, sec, rep){
+  var map = (rep && rep.dayMap) ? rep.dayMap[sec] : buildReport().dayMap[sec];
   for (var i = 0; i < block.length; i++){
     var r = map[block[i]];
     if (r && r.shift) return r.shift;
@@ -2442,17 +2474,26 @@ function offRangeVal(){
   return { from: (f && f.value) || "", to: (t && t.value) || "" };
 }
 function offModel(){
-  var rep = buildReport();
   var rg = offRangeVal();
-  var dates = (rep.allDates || []).filter(function(d){
-    return (!rg.from || d >= rg.from) && (!rg.to || d <= rg.to);
-  });
-  if (!dates.length) return { rep: rep, stages: [] };
-  var blocks = [];
-  for (var i = 0; i < dates.length; i += 4) blocks.push(dates.slice(i, i + 4));
-  var stages = [];
-  for (var j = 0; j < blocks.length; j += 2) stages.push(blocks.slice(j, j + 2));
-  return { rep: rep, stages: stages, dates: dates };
+  var all = load();
+  var buckets = {};
+  all.forEach(function(r){ var t = recTitleRaw(r); (buckets[t] = buckets[t] || []).push(r); });
+  var groups = [];
+  for (var t in buckets){
+    if (!Object.prototype.hasOwnProperty.call(buckets, t)) continue;
+    var rep = buildReport(buckets[t]);
+    var dates = (rep.allDates || []).filter(function(d){
+      return (!rg.from || d >= rg.from) && (!rg.to || d <= rg.to);
+    });
+    if (!dates.length) continue;
+    var blocks = [];
+    for (var i = 0; i < dates.length; i += 4) blocks.push(dates.slice(i, i + 4));
+    var stages = [];
+    for (var j = 0; j < blocks.length; j += 2) stages.push(blocks.slice(j, j + 2));
+    groups.push({ title: t, rep: rep, stages: stages, dates: dates });
+  }
+  var first = groups[0] || { rep: buildReport(), stages: [], dates: [] };
+  return { groups: groups, rep: first.rep, stages: first.stages, dates: first.dates };
 }
 /* 每个 8 天阶段的单元（白4/夜4/白4/夜4），含换行后的行高 */
 function offUnits(rep, stage, remW, o){
@@ -2505,7 +2546,7 @@ function offStageH(o, units, withTotal){
   if (withTotal) h += o.TOTAL_H;
   return h;
 }
-function offPaintStage(ctx, y0, o, units, grand, withTotal){
+function offPaintStage(ctx, y0, o, units, grand, withTotal, titleText){
   var MARGIN = o.MARGIN, TW = o.TW, xs = o.xs;
   function sn(v){ var dpr = o.dpr; return (Math.round(v * dpr - 0.5) + 0.5) / dpr; }
   function left(txt, x, y, f, fill, maxW){
@@ -2526,7 +2567,7 @@ function offPaintStage(ctx, y0, o, units, grand, withTotal){
   }
   var y = y0;
   ctx.fillStyle = o.titleBg; ctx.fillRect(MARGIN, y, TW, o.TITLE_H);
-  center(offTitle(), MARGIN + TW / 2, y + o.TITLE_H / 2 + 0.5, offF("700", 15), "#1F3864", TW - 16);
+  center(titleText || offTitle(), MARGIN + TW / 2, y + o.TITLE_H / 2 + 0.5, offF("700", 15), "#1F3864", TW - 16);
   y += o.TITLE_H;
   ctx.fillStyle = o.headBg; ctx.fillRect(MARGIN, y, TW, o.HEAD_H);
   for (var h = 0; h < OFF_HEADS.length; h++)
@@ -2656,7 +2697,7 @@ function offGrand(rep, stages){
     dayBySec: dayBySec,
     avg: mN ? (Math.round(mSum / mN * 10) / 10).toFixed(1) : "" };
 }
-function offBuildPage(rep, stage, o, grand, withTotal, H){
+function offBuildPage(rep, stage, o, grand, withTotal, H, titleText){
   var dpr = o.dpr;
   var cv = document.createElement("canvas");
   cv.width = o.W * dpr; cv.height = H * dpr;
@@ -2664,7 +2705,7 @@ function offBuildPage(rep, stage, o, grand, withTotal, H){
   ctx.scale(dpr, dpr);
   ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, o.W, H);
   var units = offUnits(rep, stage, o.remW, o);
-  offPaintStage(ctx, 18, o, units, grand, withTotal);
+  offPaintStage(ctx, 18, o, units, grand, withTotal, titleText);
   return cv;
 }
 function offShowPreview(urls, tip){
@@ -2679,18 +2720,22 @@ function generateOfficialImage(onlyPage){
   try {
     if (!load().length) { alert("没有数据可生成图片"); return; }
     var md = offModel();
-    if (!md.stages.length) { alert("所选日期范围内没有数据"); return; }
+    if (!md.groups.length) { alert("所选日期范围内没有数据"); return; }
     var o = offGeom(620); o.dpr = 2;
     var pal = offPalette(2); for (var k in pal) o[k] = pal[k];
-    var grand = offGrand(md.rep, md.stages);
     lastCanvases = []; lastImgUrls = [];
-    md.stages.forEach(function(stage, idx){
-      if (onlyPage && idx + 1 !== onlyPage) return;
-      var withTotal = false;
-      var units = offUnits(md.rep, stage, o.remW, o);
-      var H = Math.max(877, 18 + offStageH(o, units, withTotal) + 40);
-      var cv = offBuildPage(md.rep, stage, o, grand, withTotal, H);
-      lastCanvases.push(cv); lastImgUrls.push(cv.toDataURL("image/png"));
+    var pageIdx = 0;
+    md.groups.forEach(function(g){
+      var grand = offGrand(g.rep, g.stages);
+      var titleText = recTitle({ title: g.title });
+      g.stages.forEach(function(stage){
+        pageIdx++;
+        if (onlyPage && pageIdx !== onlyPage) return;
+        var units = offUnits(g.rep, stage, o.remW, o);
+        var H = Math.max(877, 18 + offStageH(o, units, false) + 40);
+        var cv = offBuildPage(g.rep, stage, o, grand, false, H, titleText);
+        lastCanvases.push(cv); lastImgUrls.push(cv.toDataURL("image/png"));
+      });
     });
     if (!lastImgUrls.length) return;
     offShowPreview(lastImgUrls, lastImgUrls.length > 1
@@ -2703,16 +2748,20 @@ function generateOfficialLong(){
   try {
     if (!load().length) { alert("没有数据可生成图片"); return; }
     var md = offModel();
-    if (!md.stages.length) { alert("所选日期范围内没有数据"); return; }
+    if (!md.groups.length) { alert("所选日期范围内没有数据"); return; }
     var o = offGeom(620); o.dpr = 2;
     var pal = offPalette(2); for (var k in pal) o[k] = pal[k];
-    var grand = offGrand(md.rep, md.stages);
     var GAP = 16, TOP = 18, BOT = 24;
-    var unitsAll = md.stages.map(function(stage, i){
-      return offUnits(md.rep, stage, o.remW, o);
+    var groupsUnits = md.groups.map(function(g){
+      var grand = offGrand(g.rep, g.stages);
+      var units = g.stages.map(function(stage){ return offUnits(g.rep, stage, o.remW, o); });
+      return { g: g, grand: grand, units: units, titleText: recTitle({ title: g.title }) };
     });
     var H = TOP;
-    unitsAll.forEach(function(u, i){ H += offStageH(o, u, false) + (i < unitsAll.length - 1 ? GAP : 0); });
+    groupsUnits.forEach(function(gu, i){
+      gu.units.forEach(function(u){ H += offStageH(o, u, false); });
+      if (i < groupsUnits.length - 1) H += GAP;
+    });
     H += BOT;
     var cv = document.createElement("canvas");
     cv.width = o.W * 2; cv.height = Math.ceil(H) * 2;
@@ -2720,21 +2769,30 @@ function generateOfficialLong(){
     ctx.scale(2, 2);
     ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, o.W, H);
     var y = TOP;
-    unitsAll.forEach(function(u, i){
-      var last = (i === unitsAll.length - 1);
-      var y2 = offPaintStage(ctx, y, o, u, grand, false);
-      y = y2 + (last ? 0 : GAP);
+    groupsUnits.forEach(function(gu, i){
+      gu.units.forEach(function(u, j){
+        var last = (i === groupsUnits.length - 1 && j === gu.units.length - 1);
+        var y2 = offPaintStage(ctx, y, o, u, gu.grand, false, gu.titleText);
+        y = y2 + (last ? 0 : GAP);
+      });
     });
     lastCanvases = [cv]; lastImgUrls = [cv.toDataURL("image/png")];
-    offShowPreview(lastImgUrls, "已生成长图（" + md.dates.length + " 天，" + md.stages.length + " 个阶段），长按可保存");
+    var nDays = md.groups.reduce(function(n, g){ return n + g.dates.length; }, 0);
+    offShowPreview(lastImgUrls, "已生成长图（" + nDays + " 天，" + md.groups.length + " 个区域），长按可保存");
   } catch (e) { alert("生成失败：" + e.message); }
 }
-function buildReportHTMLOfficial(rep){
-  var h = '<div class="rep-title"><h2>' + esc(offTitle()) + '</h2><div class="meta">共 ' + rep.calendar.length + ' 天 ｜ 官方版</div></div>';
+function buildReportHTMLOfficial(){
+  var groups = buildReportByTitle();
+  var h = "";
+  groups.forEach(function(g){ h += buildReportHTMLOfficialGroup(g); });
+  return h;
+}
+function buildReportHTMLOfficialGroup(g){
+  var rep = g.rep;
+  var h = '<div class="rep-title"><h2>' + esc(recTitle({ title: g.title })) + '</h2><div class="meta">共 ' + rep.calendar.length + ' 天 ｜ 官方版</div></div>';
   h += '<table style="width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed">'
      + '<colgroup><col style="width:10%"><col style="width:8%"><col style="width:8%"><col style="width:15%"><col style="width:18%"><col style="width:15%"><col style="width:26%"></colgroup>';
   h += '<thead><tr style="background:#4472C4;color:#fff"><th>日期</th><th>班次</th><th>组别</th><th>机台</th><th>实作数量</th><th>批数（结料）</th><th>备注</th></tr></thead><tbody>';
-  var grandR = 0, grandP = 0;
   rep.groups.forEach(function(block){
     ["白班", "夜班"].forEach(function(sec){
       var map = rep.dayMap[sec], sR = 0, sP = 0, mSum = 0, mN = 0;
@@ -2749,9 +2807,8 @@ function buildReportHTMLOfficial(rep){
         sR += Number(r.real)||0; sP += Number(r.piece)||0; var mv = offMachineNum(r); if (!isNaN(mv)){ mSum += mv; mN++; }
         h += '<tr><td style="text-align:center">' + (d ? fmtMD(d) : "") + '</td><td style="text-align:center">' + (r ? sec : "") + '</td><td style="text-align:center">' + (r ? esc(r.shift || "A") : "") + '</td><td style="text-align:center">' + (r ? esc(effMachine(r)) : "") + '</td><td style="text-align:center">' + (r ? numFmt(r.real) : "") + '</td><td style="text-align:center">' + (r ? numFmt(r.piece) : "") + '</td><td>' + (r ? esc(r.remark || "") : "") + '</td></tr>';
       }
-      grandR += sR; grandP += sP;
       var rng = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + "-" + fmtMD(block[block.length - 1]);
-      h += '<tr style="background:#D9E1F2;font-weight:700;color:#13325C"><td style="text-align:center">小计</td><td style="text-align:center">' + sec + dayRows2 + '天</td><td style="text-align:center">' + esc(offShiftOf(block, sec)) + '</td><td style="text-align:center">' + (mN ? ("总数 " + offNum2(mSum) + '<br><span style="font-size:9.5px">平均 ' + (Math.round(mSum / mN * 10) / 10).toFixed(1) + '</span>') : "") + '</td><td style="text-align:center">总数 ' + numFmt(sR) + '<br><span style="font-size:9.5px">平均 ' + numFmt(Math.round(sR / Math.max(1, dayRows2) * 10) / 10) + '</span></td><td style="text-align:center">总数 ' + numFmt(sP) + '<br><span style="font-size:9.5px">平均 ' + numFmt(Math.round(sP / Math.max(1, dayRows2) * 10) / 10) + '</span></td><td></td></tr>';
+      h += '<tr style="background:#D9E1F2;font-weight:700;color:#13325C"><td style="text-align:center">小计</td><td style="text-align:center">' + sec + dayRows2 + '天</td><td style="text-align:center">' + esc(offShiftOf(block, sec, rep)) + '</td><td style="text-align:center">' + (mN ? ("总数 " + offNum2(mSum) + '<br><span style="font-size:9.5px">平均 ' + (Math.round(mSum / mN * 10) / 10).toFixed(1) + '</span>') : "") + '</td><td style="text-align:center">总数 ' + numFmt(sR) + '<br><span style="font-size:9.5px">平均 ' + numFmt(Math.round(sR / Math.max(1, dayRows2) * 10) / 10) + '</span></td><td style="text-align:center">总数 ' + numFmt(sP) + '<br><span style="font-size:9.5px">平均 ' + numFmt(Math.round(sP / Math.max(1, dayRows2) * 10) / 10) + '</span></td><td></td></tr>';
     });
   });
   h += '</tbody></table>';
@@ -3277,7 +3334,7 @@ function closePreview(){
 }
 
 function buildReportHTML(rep){
-  if (REP_MODE === "off") return buildReportHTMLOfficial(rep);
+  if (REP_MODE === "off") return buildReportHTMLOfficial();
   if (REP_MODE === "port") return buildReportHTMLPortrait(rep);
   var allDates = rep.allDates, groups = rep.groups, dayMap = rep.dayMap;
   var period = fmtMD(allDates[0]) + "–" + fmtMD(allDates[allDates.length - 1]);  var heads = ["日期", "班别", "机台", "实作", "结料批数", "备注"];
@@ -3853,19 +3910,21 @@ function buildXlsx(rep){
 
   var OFF = (REP_MODE === "off");
   if (OFF){
-    /* ===== 官方版：区域表，7 列，白4/夜4 交替，每页 4 组 + 总计 ===== */
-    merges.push("A1:G1");
-    addRow([cell("A", offTitle(), "s", 23)], 32);
+    var offGroups = buildReportByTitle();
+    offGroups.forEach(function(g, gi){
+    var grep = g.rep;
+    if (gi === 0) merges.push("A1:G1");
+    addRow([cell("A", recTitle({ title: g.title }), "s", 23)], 32);
     addRow([
       cell("A", "日期", "s", 24), cell("B", "班次", "s", 24), cell("C", "组别", "s", 24),
       cell("D", "机台", "s", 24), cell("E", "实作数量", "s", 24), cell("F", "批数（结料）", "s", 24), cell("G", "备注", "s", 24)
     ], 22);
     /* 只按“有数据的日期”切块，避免空白日期把页撑开 */
     var offDates = [];
-    (rep.allDates || []).forEach(function(d){
-      if ((rep.dayMap["白班"] || {})[d] || (rep.dayMap["夜班"] || {})[d]) offDates.push(d);
+    (grep.allDates || []).forEach(function(d){
+      if ((grep.dayMap["白班"] || {})[d] || (grep.dayMap["夜班"] || {})[d]) offDates.push(d);
     });
-    if (!offDates.length) offDates = (rep.allDates || []).slice();
+    if (!offDates.length) offDates = (grep.allDates || []).slice();
     var oPages = [], OPG = 2;
     for (var oi = 0; oi < offDates.length; oi += 8){
       var b1 = offDates.slice(oi, oi + 4), b2 = offDates.slice(oi + 4, oi + 8), st = [b1];
@@ -3876,7 +3935,7 @@ function buildXlsx(rep){
     oPages.forEach(function(pg, pi){
       pg.forEach(function(block){
         ["白班", "夜班"].forEach(function(sec){
-          var map = rep.dayMap[sec], sR = 0, sP = 0, mSum = 0, mN = 0;
+          var map = grep.dayMap[sec], sR = 0, sP = 0, mSum = 0, mN = 0;
           var hasAny = false;
           for (var hz2 = 0; hz2 < 4; hz2++){ var hd2 = block[hz2]; if (hd2 && map[hd2]) { hasAny = true; break; } }
           if (!hasAny) return;
@@ -3903,7 +3962,7 @@ function buildXlsx(rep){
           var rng = block.length === 1 ? fmtMD(block[0]) : fmtMD(block[0]) + "-" + fmtMD(block[block.length - 1]);
           addRow([
             cell("A", "小计", "s", 25), cell("B", sec + dayRows + "天", "s", 25),
-            cell("C", offShiftOf(block, sec), "s", 25),
+            cell("C", offShiftOf(block, sec, grep), "s", 25),
             cell("D", mN ? ("总数 " + offNum2(mSum) + "\n平均 " + (Math.round(mSum / mN * 10) / 10).toFixed(1)) : "", "s", 29),
             cell("E", "总数 " + numFmt(sR) + "\n平均 " + numFmt(Math.round(sR / Math.max(1, dayRows) * 10) / 10), "s", 29),
             cell("F", "总数 " + numFmt(sP) + "\n平均 " + numFmt(Math.round(sP / Math.max(1, dayRows) * 10) / 10), "s", 29),
@@ -3912,6 +3971,7 @@ function buildXlsx(rep){
         });
       });
       if (pi < oPages.length - 1) breaks.push(rows.length);
+    });
     });
   } else if (PORT){
     /* ===== 竖版：单列 6 表列，白4/夜4 交替，每页 4 组 ===== */
@@ -4728,9 +4788,26 @@ function doRename(id, n){
   for (var i = 0; i < l.length; i++) if (l[i].id === id) t = l[i];
   if (!t) return;
   for (var j = 0; j < l.length; j++) if (l[j] !== t && l[j].name === n) { alert("已有同名账户"); return; }
-  /* 冻结 id：改名只改显示名，id / 本地键 / 云端文件全部不动 */
-  t.name = n;
-  t.ts = Date.now();
+  var wasDefault = String(t.name || "").trim() === "默认" || String(t.name || "").trim() === "";
+  if (wasDefault){
+    var nid = accIdOf(n);
+    var clash = false;
+    for (var c = 0; c < l.length; c++) if (l[c].id === nid && l[c] !== t) { clash = true; break; }
+    if (clash) { alert("已有同名账户"); return; }
+    /* 默认账户首次改名：生成独立 id，本地数据键迁移到新 id，再允许云端同步 */
+    var bases = [KEY, TKEY_BASE, SNAP_BASE, ACC_TS];
+    for (var b = 0; b < bases.length; b++){
+      var v = localStorage.getItem(bases[b] + "__" + id);
+      if (v !== null && localStorage.getItem(bases[b] + "__" + nid) === null) localStorage.setItem(bases[b] + "__" + nid, v);
+    }
+    t.id = nid;
+    t.name = n;
+    t.ts = Date.now();
+    if (curAccId() === id) localStorage.setItem(CUR_ACC, nid);
+  } else {
+    t.name = n;
+    t.ts = Date.now();
+  }
   accSaveList(l);
   accPushNow();
   refreshAccName();
@@ -5568,8 +5645,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.19";
-var BUILD_TS = 1797508902777;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.20";
+var BUILD_TS = 1797510724793;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
