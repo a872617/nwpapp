@@ -602,6 +602,8 @@ var KEY = "ji_tai_zhang_v3";
 
 /* ===== 账户（多人各自独立数据） ===== */
 var ACC_KEY = "nwp_accs", CUR_ACC = "nwp_cur", ACC_TS = "nwp_ts";
+/* 本地默认账户专用 id：永不与 accIdOf(name) 派生的 "a..." 云端 id 冲突，避免合并时被云端同名 id 覆盖 */
+var DEF_ID = "__local_default__";
 var TKEY_BASE = "ji_tai_zhang_trash_v1", SNAP_BASE = "ji_tai_zhang_snapshots";
 function accList(){
   try { var a = JSON.parse(localStorage.getItem(ACC_KEY) || "[]"); return Object.prototype.toString.call(a) === "[object Array]" ? a : []; }
@@ -663,7 +665,7 @@ function accMergeIndex(json){
       if (!r || !r.id) continue;
       /* 删除墓碑 */
       if (r.del){
-        if (r.id === accIdOf("默认") && String(r.name || "默认").trim() === "默认") continue; /* 仅“默认”本名的删除不跨设备传播 */
+        if (r.id === DEF_ID || String(r.name || "默认").trim() === "默认") continue; /* 本地“默认”账户的删除不跨设备传播 */
         var rDel = Number(r.delTs) || 0;
         if (!dm[r.id] || rDel > dm[r.id]){ dm[r.id] = rDel; delChanged = true; }
         var gone = find(r.id);
@@ -688,9 +690,8 @@ function accMergeIndex(json){
       if ((Number(r.ts) || 0) > (Number(t.ts) || 0)){ t.name = r.name; t.ts = Number(r.ts) || 0; changed = true; }
     }
     if (!l.length){ /* 全被删光时补一个默认账户 */
-      var did = accIdOf("默认");
-      l.push({ id: did, name: "默认" });
-      localStorage.setItem(CUR_ACC, did);
+      l.push({ id: DEF_ID, name: "默认" });
+      localStorage.setItem(CUR_ACC, DEF_ID);
       changed = true;
     }
     if (delChanged) saveDelMap(dm);
@@ -817,14 +818,27 @@ function isDefaultAcc(){
 }
 function K(base){ var id = curAccId(); return id ? base + "__" + id : base; }
 function accInit(){
+  var l0 = accList();
+  /* 规范旧本地默认条目：旧版用 accIdOf("默认") 派生 id（可能与云端撞号），统一改专用 id 并迁移数据键 */
+  var oldDef = l0.find(function(a){ return String(a.name || "").trim() === "默认" && a.id !== DEF_ID; });
+  if (oldDef){
+    var oldId = oldDef.id;
+    var bases0 = [KEY, TKEY_BASE, SNAP_BASE, ACC_TS, MK_KEY, MK_LAST];
+    for (var q0 = 0; q0 < bases0.length; q0++){
+      var v0 = localStorage.getItem(bases0[q0] + "__" + oldId);
+      if (v0 !== null && localStorage.getItem(bases0[q0] + "__" + DEF_ID) === null) localStorage.setItem(bases0[q0] + "__" + DEF_ID, v0);
+    }
+    oldDef.id = DEF_ID;
+    if (curAccId() === oldId) localStorage.setItem(CUR_ACC, DEF_ID);
+    accSaveList(l0);
+  }
   if (!accList().length){
-    var id = accIdOf("默认");
-    accSaveList([{ id: id, name: "默认" }]);
-    localStorage.setItem(CUR_ACC, id);
+    accSaveList([{ id: DEF_ID, name: "默认" }]);
+    localStorage.setItem(CUR_ACC, DEF_ID);
     var m = localStorage.getItem(KEY), t = localStorage.getItem(TKEY_BASE), sn = localStorage.getItem(SNAP_BASE);
-    if (m) localStorage.setItem(KEY + "__" + id, m);
-    if (t) localStorage.setItem(TKEY_BASE + "__" + id, t);
-    if (sn) localStorage.setItem(SNAP_BASE + "__" + id, sn);
+    if (m) localStorage.setItem(KEY + "__" + DEF_ID, m);
+    if (t) localStorage.setItem(TKEY_BASE + "__" + DEF_ID, t);
+    if (sn) localStorage.setItem(SNAP_BASE + "__" + DEF_ID, sn);
   }
   if (!curAcc()) localStorage.setItem(CUR_ACC, accList()[0].id);
   // 兼容老版本：把时间戳 id 的账户迁到「名字派生 id」，保证换机同名能取回
@@ -5696,8 +5710,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.26";
-var BUILD_TS = 1797512556974;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.27";
+var BUILD_TS = 1797513542757;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
