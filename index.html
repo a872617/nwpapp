@@ -883,8 +883,8 @@ function cloudPayload(){
   localStorage.setItem(K(ACC_TS), String(ts));
   return JSON.stringify({ v: 1, pv: CUR_VER, ts: ts, acc: curAccId(), name: (curAcc() || {}).name || "", main: load(), trash: loadTrash(), snaps: loadSnaps(),
     calc: calcStoreAll(), calcDel: calcDelMap(),
-    title: (function(){ try { return localStorage.getItem("nwp_rep_title") || ""; } catch(e){ return ""; } })(),
-    titleTs: (function(){ try { return Number(localStorage.getItem("nwp_rep_title_ts")) || 0; } catch(e){ return 0; } })() });
+    title: (function(){ try { return localStorage.getItem(K("nwp_rep_title")) || ""; } catch(e){ return ""; } })(),
+    titleTs: (function(){ try { return Number(localStorage.getItem(K("nwp_rep_title_ts"))) || 0; } catch(e){ return 0; } })() });
 }
 function cloudPull(silent){
   try { if (window.Android && Android.cloudGet && curAccId()) Android.cloudGet(curAccId()); } catch(e){}
@@ -1033,10 +1033,10 @@ window.__onCloudGet = function(id, json, msg){
     try {
       var rTitle = String(d.title || "").trim();
       var rTs = Number(d.titleTs) || 0;
-      var lTs = Number(localStorage.getItem("nwp_rep_title_ts")) || 0;
+      var lTs = Number(localStorage.getItem(K("nwp_rep_title_ts"))) || 0;
       if (rTitle && (rTs > lTs)){
-        localStorage.setItem("nwp_rep_title", rTitle);
-        localStorage.setItem("nwp_rep_title_ts", String(rTs));
+        localStorage.setItem(K("nwp_rep_title"), rTitle);
+        localStorage.setItem(K("nwp_rep_title_ts"), String(rTs));
         var ti = document.getElementById("repTitle");
         if (ti && ti.value !== rTitle) ti.value = rTitle;
       }
@@ -2380,19 +2380,19 @@ function generatePortraitImage(onlyPage){
 var OFF_DEFAULT_TITLE = "PS 800";
 function saveRepTitle(v){
   try {
-    localStorage.setItem("nwp_rep_title", String(v || ""));
-    localStorage.setItem("nwp_rep_title_ts", String(Date.now()));
+    localStorage.setItem(K("nwp_rep_title"), String(v || ""));
+    localStorage.setItem(K("nwp_rep_title_ts"), String(Date.now()));
   } catch(e){}
   try { cloudQueue(); } catch(e){}
 }
 function loadRepTitle(){
   var el = document.getElementById("repTitle");
   if (!el) return;
-  try { el.value = localStorage.getItem("nwp_rep_title") || ""; } catch(e){}
+  try { el.value = localStorage.getItem(K("nwp_rep_title")) || ""; } catch(e){}
 }
 function offTitleRaw(){
   var t = "";
-  try { t = (localStorage.getItem("nwp_rep_title") || "").trim(); } catch(e){}
+  try { t = (localStorage.getItem(K("nwp_rep_title")) || "").trim(); } catch(e){}
   return t || OFF_DEFAULT_TITLE;
 }
 function offTitle(){
@@ -5567,8 +5567,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.17";
-var BUILD_TS = 1797507877518;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.18";
+var BUILD_TS = 1797508625909;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
