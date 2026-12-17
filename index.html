@@ -2876,7 +2876,7 @@ function generateValueImage(){
       var n = new Date();
       function p2(x){ return String(x).padStart(2, "0"); }
       txt("公式：填写数值 ÷ 基数 × 100　基数 = 100 − Dev Engineering − Standby", MARGIN, hh - 24, "left", f("400", 8.5), pal.mauve);
-      txt("共 " + ds.length + " 天 " + ds[ds.length-1] + " – " + ds[0] + (pages.length > 1 ? ("　第 " + (pIdx+1) + "/" + pages.length + " 页") : ""),
+      txt("共 " + ds.length + " 天 " + ds[0] + " – " + ds[ds.length-1] + (pages.length > 1 ? ("　第 " + (pIdx+1) + "/" + pages.length + " 页") : ""),
           W - MARGIN, hh - 24, "right", f("400", 8.5), pal.mauve);
 
       lastCanvases.push(canvas);
@@ -5568,7 +5568,7 @@ window.__WEB_MODE = !window.Android;
 
 /* ===== 版本更新检查 ===== */
 var CUR_VER = "6.15";
-var BUILD_TS = 1797491951353;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var BUILD_TS = 1797492384736;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
