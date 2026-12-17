@@ -556,6 +556,7 @@ table.vmini td .cact.dl{color:#B23A48}
       <input id="mkName" type="text" placeholder="名称，如 新机台">
       <input id="mkVal" type="number" inputmode="decimal" placeholder="数值">
       <button type="button" onclick="addMachinePreset()">添加</button>
+      <button type="button" onclick="useMachineValue()">使用</button>
     </div>
   </div>
 </div>
@@ -905,7 +906,7 @@ function cloudPayload(){
   var ts = Date.now();
   localStorage.setItem(K(ACC_TS), String(ts));
   return JSON.stringify({ v: 1, pv: CUR_VER, ts: ts, acc: curAccId(), name: (curAcc() || {}).name || "", main: load(), trash: loadTrash(), snaps: loadSnaps(),
-    calc: calcStoreAll(), calcDel: calcDelMap(), machines: mkList(),
+    calc: calcStoreAll(), calcDel: calcDelMap(), machines: mkList(), machineLast: mkLastId(),
     title: (function(){ try { return localStorage.getItem(K("nwp_rep_title")) || ""; } catch(e){ return ""; } })(),
     titleTs: (function(){ try { return Number(localStorage.getItem(K("nwp_rep_title_ts"))) || 0; } catch(e){ return 0; } })() });
 }
@@ -1042,13 +1043,16 @@ window.__onCloudGet = function(id, json, msg){
     var mergedCalcDel = mergeCalcMap.lastDel || {};
     var localMach = mkList(), remoteMach = (d.machines && Array.isArray(d.machines)) ? d.machines : [];
     var mergedMach = mergeMachineList(localMach, remoteMach);
+    var localLast = mkLastId(), remoteLast = String(d.machineLast || "");
+    var adoptLast = localLast || (remoteLast && mergedMach.some(function(x){ return x.id === remoteLast; }) ? remoteLast : "");
 
     var changed = JSON.stringify(mergedMain) !== JSON.stringify(localMain)
                || JSON.stringify(mergedTrash) !== JSON.stringify(localTrash)
                || JSON.stringify(mergedSnaps) !== JSON.stringify(localSnaps)
                || JSON.stringify(mergedCalc) !== JSON.stringify(localCalc)
                || JSON.stringify(mergedCalcDel) !== JSON.stringify(localCalcDel)
-               || JSON.stringify(mergedMach) !== JSON.stringify(localMach);
+               || JSON.stringify(mergedMach) !== JSON.stringify(localMach)
+               || adoptLast !== localLast;
 
     if (changed){
       localStorage.setItem(K(KEY), JSON.stringify(mergedMain));
@@ -1057,6 +1061,7 @@ window.__onCloudGet = function(id, json, msg){
       try { localStorage.setItem(K(CALC_KEY_BASE), JSON.stringify(mergedCalc)); } catch(e){}
       try { localStorage.setItem(K(CALC_KEY_BASE + "_del"), JSON.stringify(mergedCalcDel)); } catch(e){}
       if (JSON.stringify(mergedMach) !== JSON.stringify(localMach)) mkSave(mergedMach);
+      if (adoptLast !== localLast) { localStorage.setItem(K(MK_LAST), adoptLast); try { resetForm(true); } catch(e){} }
       render();
       try { renderCalcHist(); } catch(e){}
       try { calcTouch(); } catch(e){}
@@ -2015,6 +2020,18 @@ function addMachinePreset(){
   mkSave(a);
   document.getElementById("mkName").value = ""; document.getElementById("mkVal").value = "";
   renderMachinePick();
+}
+function useMachineValue(){
+  var v = (document.getElementById("mkVal").value || "").trim();
+  if (!v) { alert("请填写数值"); return; }
+  var n = (document.getElementById("mkName").value || "").trim();
+  var el = document.getElementById("machine");
+  el.value = v;
+  window.__mkSel = "manual";
+  var tg = document.getElementById("mkNameTag");
+  if (tg) tg.textContent = (n && n !== v) ? n : "";
+  document.getElementById("mkName").value = ""; document.getElementById("mkVal").value = "";
+  closeMachinePick();
 }
 function editMachinePreset(id){
   var a = mkList(), it = null;
@@ -5680,8 +5697,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.24";
-var BUILD_TS = 1797511970730;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.25";
+var BUILD_TS = 1797512066469;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
