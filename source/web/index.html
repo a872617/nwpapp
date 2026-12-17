@@ -5191,7 +5191,7 @@ function calcParseVals(text){
   var KEYS = [
     ["dev",   [/dev\s*engineering/i, /^\W*engineering\b/i], /issue|standby/i],
     ["soak",  [/soaking/i, /soak/i], null],
-    ["sb",    [/standby/i], /to\s+standby/i],
+    ["sb",    [/standby|not\s*scheduled|unscheduled\b/i], /to\s+standby/i],
     ["alarm", [/alarm\s*recovery/i, /alarm/i], null],
     ["out",   [/output\s*full|tray\s*need/i, /output|tray/i], null]
   ];
@@ -5251,7 +5251,7 @@ function calcSubtotalFix(lines, out){
   var KEYS = [
     ["dev",   [/dev\s*engineering/i, /^\W*engineering\b/i], /issue|standby/i],
     ["soak",  [/soaking/i, /soak/i], null],
-    ["sb",    [/standby/i], /to\s+standby/i],
+    ["sb",    [/standby|not\s*scheduled|unscheduled\b/i], /to\s+standby/i],
     ["alarm", [/alarm\s*recovery/i, /alarm/i], null],
     ["out",   [/output\s*full|tray\s*need/i, /output|tray/i], null]
   ];
@@ -5567,8 +5567,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.16";
-var BUILD_TS = 1797507430199;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.17";
+var BUILD_TS = 1797507877518;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
