@@ -4946,7 +4946,7 @@ function calcDatesInRange(){
   var rg = valRangeVal();
   return calcDatesDesc().filter(function(d){
     return (!rg.from || d >= rg.from) && (!rg.to || d <= rg.to);
-  });
+  }).reverse(); /* 升序：最早日期在上 */
 }
 var CALC_ITEMS = [
   { k: "soak",  cn: "预热等待",   sn: "预热", en: "Parts are soaking" },
@@ -5384,12 +5384,12 @@ function renderReportPanel(){
 }
 /* 数值表：横排数值名（Soaking / Standby），竖排日期，格子为计算后的百分比 */
 function renderCalcHist(){
-  var ds = calcDatesDesc(), all = calcStoreAll();
+  var dsDesc = calcDatesDesc(), ds = dsDesc.slice().reverse(), all = calcStoreAll();
   var nTxt = ds.length + ' 天';
-  var rTxt = ds.length ? (fmtMD(ds[ds.length-1]) + '–' + fmtMD(ds[0])) : '';
+  var rTxt = ds.length ? (fmtMD(ds[0]) + '–' + fmtMD(ds[ds.length-1])) : '';
   var sumHtml = '', inner = '<div class="empty">暂无记录，请到「计算」页填写</div>';
   if (ds.length) {
-    var d0 = ds[0], r0 = all[d0] || {}, b0 = calcBaseOfDate(d0), base0 = b0 === null ? 100 : b0.v;
+    var d0 = dsDesc[0], r0 = all[d0] || {}, b0 = calcBaseOfDate(d0), base0 = b0 === null ? 100 : b0.v;
     sumHtml = '最近 ' + esc(fmtMD(d0)) + '　' + CALC_ITEMS.map(function(it){
       return it.sn + ' <b>' + (calcPct(r0[it.k], base0) || '—') + '</b>';
     }).join('　');
@@ -5421,7 +5421,7 @@ function buildValueTableHTML(){
   if (!calcDatesDesc().length) return '<div class="empty">暂无数值，请到「计算」页填写</div>';
   if (!ds.length) return '<div class="empty">所选日期范围内没有数值</div>';
   var h = '<div class="vtitle">' + esc(offTitle()) + '</div>';
-  h += '<div class="vmeta">共 ' + ds.length + ' 天　' + ds[ds.length-1] + ' – ' + ds[0] + '</div>';
+  h += '<div class="vmeta">共 ' + ds.length + ' 天　' + ds[0] + ' – ' + ds[ds.length-1] + '</div>';
   h += '<table class="vtab"><thead><tr><th>日期</th>' + CALC_ITEMS.map(function(it){
     return '<th>' + it.cn + '<br><i>' + it.en + '</i></th>';
   }).join('') + '</tr></thead><tbody>';
