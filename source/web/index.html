@@ -845,7 +845,23 @@ function accInit(){
     if (changed) accSaveList(l);
   } catch(e){}
 }
+/* 一次性迁移：老版本全局机台字典归入当前账户分键后删除全局键，之后一律按账户 id 独立 */
+function migrateLegacyMachines(){
+  try {
+    var g = localStorage.getItem("nwp_machines");
+    if (g != null){
+      if (localStorage.getItem(K("nwp_machines")) == null) localStorage.setItem(K("nwp_machines"), g);
+      localStorage.removeItem("nwp_machines");
+    }
+    var gl = localStorage.getItem("nwp_machine_last");
+    if (gl != null){
+      if (localStorage.getItem(K("nwp_machine_last")) == null) localStorage.setItem(K("nwp_machine_last"), gl);
+      localStorage.removeItem("nwp_machine_last");
+    }
+  } catch(e){}
+}
 accInit();
+migrateLegacyMachines();
 
 /* ===== 云端同步（GitHub 仓库） ===== */
 var cloudTimer = null;
@@ -1921,25 +1937,12 @@ function cancelEdit(){
 var MK_KEY = "nwp_machines", MK_LAST = "nwp_machine_last";
 function mkList(){
   try {
-    var k = K(MK_KEY);
-    var raw = localStorage.getItem(k);
-    if (raw == null){
-      var g = localStorage.getItem(MK_KEY);
-      if (g != null){ localStorage.setItem(k, g); raw = g; }
-    }
-    var a = JSON.parse(raw || "[]");
+    var a = JSON.parse(localStorage.getItem(K(MK_KEY)) || "[]");
     return Array.isArray(a) ? a : [];
   } catch (e) { return []; }
 }
 function mkSave(a){ localStorage.setItem(K(MK_KEY), JSON.stringify(a)); }
-function mkLastId(){
-  var v = localStorage.getItem(K(MK_LAST));
-  if (v == null){
-    var g = localStorage.getItem(MK_LAST);
-    if (g != null){ localStorage.setItem(K(MK_LAST), g); return g; }
-  }
-  return v || "";
-}
+function mkLastId(){ return localStorage.getItem(K(MK_LAST)) || ""; }
 function mkLastVal(){
   var id = mkLastId(), a = mkList();
   for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i].val;
@@ -5033,7 +5036,7 @@ function importDataFile(input){
         if (!r || !r.date) return;
         var id = r.id || (Date.now() + Math.floor(Math.random()*100000));
         if (arr.some(function(x){ return x.id === id; })) return;
-        arr.push({ id: id, date: r.date, shift: r.shift || "A", daynight: r.daynight || "白班", machine: r.machine || "", real: r.real || 0, piece: r.piece || 0, eng: r.eng, standby: r.standby, remark: r.remark || "" });
+        arr.push({ id: id, date: r.date, shift: r.shift || "A", daynight: r.daynight || "白班", machine: r.machine || "", real: r.real || 0, piece: r.piece || 0, eng: r.eng, standby: r.standby, remark: r.remark || "", title: r.title || "" });
         add++;
       });
       save(arr); render(); renderBackupList && renderBackupList();
@@ -5674,8 +5677,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.21";
-var BUILD_TS = 1797511291887;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.22";
+var BUILD_TS = 1797511585462;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
