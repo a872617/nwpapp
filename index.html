@@ -315,6 +315,8 @@ table.vtab th{background:#4472C4;color:#fff;font-weight:700;padding:7px 3px;font
 table.vtab th i{font-style:normal;font-weight:400;font-size:8.5px;opacity:.9;letter-spacing:.1px}
 table.vtab td{padding:8px 3px;border:1px solid #D6DEEA;text-align:center;color:#1B2A44;font-size:11.5px}
 table.vtab td:first-child{padding-left:6px;text-align:left;font-size:11px;font-variant-numeric:tabular-nums}
+table.vtab tr.sumrow td{background:#D9E1F2;font-weight:700;color:#13325C}
+table.vtab tr.avgrow td{background:#FCE4D6;font-weight:700;color:#8A3B1E}
 /* 历史：数值记录（与实作分组卡同风格） */
 .vcard{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(16,42,74,.06);margin:0 0 10px;padding:0 14px 6px}
 .vcard-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 0 2px}
@@ -2763,6 +2765,16 @@ function generateValueImage(){
     if (!calcDatesDesc().length) { alert("暂无数值，请先到「计算」页填写"); return; }
     if (!ds.length) { alert("所选日期范围内没有数值"); return; }
 
+    var sums = {}; CALC_ITEMS.forEach(function(it){ sums[it.k] = 0; });
+    ds.forEach(function(d){
+      var rec = all[d] || {}, b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
+      CALC_ITEMS.forEach(function(it){
+        var p = calcPct(rec[it.k], base);
+        if (p !== "") sums[it.k] += Number(p);
+      });
+    });
+    var nDays = ds.length;
+
     var W = 620, dpr = 2, MARGIN = 26;
     var TW = W - MARGIN * 2;
     var TITLE_H = 34, HEAD_H = 38, ROW_H = 28, FOOT_H = 30;
@@ -2781,8 +2793,10 @@ function generateValueImage(){
     lastCanvases = []; lastImgUrls = [];
 
     pages.forEach(function(chunk, pIdx){
+      var extraRows = (pIdx === pages.length - 1) ? 2 : 0;
       var hh = H;
-      if (pages.length === 1) hh = 18 + TITLE_H + HEAD_H + chunk.length * ROW_H + FOOT_H + MARGIN;
+      if (pages.length === 1) hh = 18 + TITLE_H + HEAD_H + chunk.length * ROW_H + extraRows * ROW_H + FOOT_H + MARGIN;
+      else hh = H + extraRows * ROW_H;
       var canvas = document.createElement("canvas");
       canvas.width = W * dpr; canvas.height = hh * dpr;
       var ctx = canvas.getContext("2d");
@@ -2826,6 +2840,24 @@ function generateValueImage(){
         hl(MARGIN, MARGIN + TW, y + ROW_H, "#D6DEEA");
         y += ROW_H;
       });
+
+      /* 末页：合计 / 日均 */
+      if (pIdx === pages.length - 1){
+        ctx.fillStyle = "#D9E1F2"; ctx.fillRect(MARGIN, y, TW, ROW_H);
+        txt("合计", (xs[0] + xs[1]) / 2, y + ROW_H / 2 + 0.5, "center", f("700", 11), "#13325C", cw[0] - 4);
+        for (var vi = 0; vi < CALC_ITEMS.length; vi++){
+          txt(calcNum(sums[CALC_ITEMS[vi].k]), (xs[vi+1] + xs[vi+2]) / 2, y + ROW_H / 2 + 0.5, "center", f("700", 12), "#13325C", cw[vi+1] - 4);
+        }
+        hl(MARGIN, MARGIN + TW, y + ROW_H, "#D6DEEA");
+        y += ROW_H;
+        ctx.fillStyle = "#FCE4D6"; ctx.fillRect(MARGIN, y, TW, ROW_H);
+        txt("日均", (xs[0] + xs[1]) / 2, y + ROW_H / 2 + 0.5, "center", f("700", 11), "#8A3B1E", cw[0] - 4);
+        for (var vi = 0; vi < CALC_ITEMS.length; vi++){
+          txt(calcNum(sums[CALC_ITEMS[vi].k] / nDays), (xs[vi+1] + xs[vi+2]) / 2, y + ROW_H / 2 + 0.5, "center", f("700", 12), "#8A3B1E", cw[vi+1] - 4);
+        }
+        hl(MARGIN, MARGIN + TW, y + ROW_H, "#D6DEEA");
+        y += ROW_H;
+      }
 
       /* 网格 */
       for (var gi = 0; gi < xs.length; gi++) vl(xs[gi], 18, y, grid);
@@ -5420,6 +5452,7 @@ function buildValueTableHTML(){
   var ds = calcDatesInRange(), all = calcStoreAll();
   if (!calcDatesDesc().length) return '<div class="empty">暂无数值，请到「计算」页填写</div>';
   if (!ds.length) return '<div class="empty">所选日期范围内没有数值</div>';
+  var sums = {}; CALC_ITEMS.forEach(function(it){ sums[it.k] = 0; });
   var h = '<div class="vtitle">' + esc(offTitle()) + '</div>';
   h += '<div class="vmeta">共 ' + ds.length + ' 天　' + ds[0] + ' – ' + ds[ds.length-1] + '</div>';
   h += '<table class="vtab"><thead><tr><th>日期</th>' + CALC_ITEMS.map(function(it){
@@ -5428,10 +5461,21 @@ function buildValueTableHTML(){
   ds.forEach(function(d){
     var rec = all[d] || {};
     var b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
+    CALC_ITEMS.forEach(function(it){
+      var p = calcPct(rec[it.k], base);
+      if (p !== "") sums[it.k] += Number(p);
+    });
     h += '<tr><td>' + esc(d) + '</td>' + CALC_ITEMS.map(function(it){
       return '<td>' + (calcPct(rec[it.k], base) || '—') + '</td>';
     }).join('') + '</tr>';
   });
+  var n = ds.length;
+  h += '<tr class="sumrow"><td>合计</td>' + CALC_ITEMS.map(function(it){
+    return '<td>' + calcNum(sums[it.k]) + '</td>';
+  }).join('') + '</tr>';
+  h += '<tr class="avgrow"><td>日均</td>' + CALC_ITEMS.map(function(it){
+    return '<td>' + calcNum(sums[it.k] / n) + '</td>';
+  }).join('') + '</tr>';
   h += '</tbody></table>';
   return h;
 }
@@ -5523,8 +5567,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.14";
-var BUILD_TS = 1797479565546;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.15";
+var BUILD_TS = 1797491951353;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
