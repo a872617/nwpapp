@@ -4438,6 +4438,7 @@ function doSwitch(id){
   localStorage.setItem(CUR_ACC, id);
   refreshAccName();
   renderAccList();
+  try { loadRepTitle(); } catch(e){}
   render();
   toast("已切换到 " + ((curAcc() || {}).name || ""));
   setAccStatus("正在从云端同步…");
@@ -5567,8 +5568,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.18";
-var BUILD_TS = 1797508625909;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.19";
+var BUILD_TS = 1797508902777;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
