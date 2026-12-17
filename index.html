@@ -108,6 +108,8 @@ textarea{min-height:44px;resize:vertical}
 .mk-tag:empty{display:none}
 .mk-wrap{position:relative;display:block}
 .mk-wrap input{padding-right:38px}
+.mk-wrap input[readonly]{cursor:pointer;background:#fff;color:inherit}
+.mk-wrap input[readonly]:focus{outline:none;border-color:var(--bd,#C9D5EA)}
 .mk-btn{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:32px;height:34px;border:none;background:#EDF2FA;border-radius:7px;color:#13325C;font-size:12px;line-height:1}
 .msheet{position:fixed;inset:0;background:rgba(10,20,35,.45);display:none;align-items:flex-end;justify-content:center;z-index:9998}
 .msheet.show{display:flex}
@@ -363,7 +365,7 @@ table.vmini td .cact.dl{color:#B23A48}
           <label>日期<input id="date" type="date"></label>
           <label>班别<select id="daynight"><option value="白班">白班</option><option value="夜班">夜班</option></select></label>
           <label>班次<select id="shift"><option value="A">A班</option><option value="B">B班</option><option value="C">C班</option><option value="D">D班</option></select></label>
-          <label><span class="mk-lb"><span>机台</span><span id="mkNameTag" class="mk-tag"></span></span><span class="mk-wrap"><input id="machine" type="text" placeholder="数值或选择" oninput="window.__mkSel='';var t=document.getElementById('mkNameTag');if(t)t.textContent=''"><button type="button" class="mk-btn" onclick="openMachinePick()">▾</button></span></label>
+          <label><span class="mk-lb"><span>机台</span><span id="mkNameTag" class="mk-tag"></span></span><span class="mk-wrap"><input id="machine" type="text" placeholder="请选择机台" readonly onclick="openMachinePick()" onfocus="this.blur();openMachinePick()" oninput="window.__mkSel='';var t=document.getElementById('mkNameTag');if(t)t.textContent=''"><button type="button" class="mk-btn" onclick="openMachinePick()">▾</button></span></label>
           <label>实作（颗）<input id="real" type="number" inputmode="decimal"></label>
           <label>结料批数<input id="piece" type="number" inputmode="decimal"></label>
           <label><span>工程师借用<em>Dev Engineering（%）</em></span><input id="eng" type="number" inputmode="decimal" placeholder="0" oninput="calcTouch()"></label>
@@ -1864,7 +1866,7 @@ function addRecord(forceCover){
   var standby = Number(document.getElementById("standby").value) || 0;
   var remark = (document.getElementById("remark").value || "").trim();
   if (!date) { alert("请选择日期"); return; }
-  if (!m) { alert("请填写机台"); return; }
+  if (!m) { alert("请选择机台"); return; }
   if (remark.length > 35 && !window.__rmForce) {
     askRemarkOver(remark.length);
     return;
@@ -5678,8 +5680,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.23";
-var BUILD_TS = 1797511873203;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.24";
+var BUILD_TS = 1797511970730;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
