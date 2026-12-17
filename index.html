@@ -372,6 +372,7 @@ table.vmini td .cact.dl{color:#B23A48}
           <label><span>停机<em>Not scheduled（%）</em></span><input id="standby" type="number" inputmode="decimal" placeholder="0" oninput="calcTouch()"></label>
         </div>
         <div class="fc-tip">机台数 =（100 − Dev Engineering − Not scheduled）÷ 100 × 实际机台；两项都不填时，机台列直接显示录入的机台值。</div>
+        <div class="fc-tip">机台从下拉弹窗选择；也可在弹窗内直接填名称和数值点「使用」，不存入菜单。手动直填未填名称的数值提交后即清空、不记忆。</div>
         <label class="wide">备注<textarea id="remark" rows="2" oninput="updRemarkCount()" placeholder="选填，例如：换料 / 停机 30 分钟"></textarea><span class="rc-row"><span class="rc-hint">超出 35 字会自动缩小字号</span><span id="remarkCount" class="rc-tip">0 / 35 字</span></span></label>
         <div class="fc-foot">
           <button class="btn-cancel" id="cancelBtn" style="display:none" onclick="cancelEdit()">退出编辑</button>
@@ -1878,7 +1879,7 @@ function addRecord(forceCover){
   }
   window.__rmForce = false;
   var arr = load();
-  var mname = mkNameOfVal(m);
+  var mname = (window.__mkSel === "manual") ? (window.__mkManualName || "") : mkNameOfVal(m);
   if (editingId !== null) {
     var idx = arr.findIndex(function(x){ return String(x.id) === String(editingId); });
     if (idx >= 0) {
@@ -2028,8 +2029,9 @@ function useMachineValue(){
   var el = document.getElementById("machine");
   el.value = v;
   window.__mkSel = "manual";
+  window.__mkManualName = (n && n !== v) ? n : "";
   var tg = document.getElementById("mkNameTag");
-  if (tg) tg.textContent = (n && n !== v) ? n : "";
+  if (tg) tg.textContent = window.__mkManualName;
   document.getElementById("mkName").value = ""; document.getElementById("mkVal").value = "";
   closeMachinePick();
 }
@@ -2069,14 +2071,11 @@ function setEditHead(on){
 function resetForm(clearMachine){
   editingId = null;
   var tg0 = document.getElementById("mkNameTag");
-  if (clearMachine){
-    document.getElementById("machine").value = mkLastVal();
-    if (tg0) tg0.textContent = mkNameOfVal(mkLastVal());
-  } else if (!window.__mkSel){
-    /* 手动输入的机台不记忆：提交后清空 */
-    document.getElementById("machine").value = "";
-    if (tg0) tg0.textContent = "";
-  }
+  /* 按账户上次选择回填；手动直填未写记忆，lv 为空即清空、不记忆 */
+  var lv = mkLastVal();
+  document.getElementById("machine").value = lv;
+  if (tg0) tg0.textContent = mkNameOfVal(lv);
+  window.__mkManualName = "";
   document.getElementById("real").value = "";
   document.getElementById("piece").value = "";
   document.getElementById("eng").value = "";
@@ -5697,8 +5696,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.25";
-var BUILD_TS = 1797512066469;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.26";
+var BUILD_TS = 1797512556974;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
