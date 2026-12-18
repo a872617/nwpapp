@@ -406,7 +406,7 @@ table.vmini td .cact.dl{color:#B23A48}
         <div class="fc-head"><span>数值折算</span><span style="display:flex;gap:6px"><button type="button" class="ocr-btn" onclick="ocrPickCalc()">识图填表<em class="exp-mini">实验性</em></button><button type="button" class="ocr-btn" onclick="calcBlank()">刷新</button></span></div>
         <div class="fc-grid" style="margin-top:0">
           <label>日期<input id="calcDate" type="date" onchange="calcBlank();calcDateToInput()"></label>
-          <label>基数（100 − Dev Engineering − Not scheduled）<input id="calcBase" type="text" inputmode="decimal" placeholder="—" oninput="calcRun()"></label>
+          <label>基数（100 − Dev Engineering − Not scheduled）<input id="calcBase" type="text" readonly placeholder="—"></label>
         </div>
         <div class="ci">
           <div class="ci-t">预热等待<em>Parts are soaking</em></div>
@@ -2889,7 +2889,7 @@ function generateValueImage(){
 
     var sums = {}; CALC_ITEMS.forEach(function(it){ sums[it.k] = 0; });
     ds.forEach(function(d){
-      var rec = all[d] || {}, b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
+      var rec = all[d] || {}, base = baseOfRec(rec, d);
       CALC_ITEMS.forEach(function(it){
         var p = calcPct(rec[it.k], base);
         if (p !== "") sums[it.k] += Number(p);
@@ -2954,7 +2954,7 @@ function generateValueImage(){
       /* 数据行 */
       chunk.forEach(function(d){
         var rec = all[d] || {};
-        var b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
+        var base = baseOfRec(rec, d);
         txt(d, (xs[0] + xs[1]) / 2, y + ROW_H / 2 + 0.5, "center", f("400", 11), ink, cw[0] - 4);
         for (var vi = 0; vi < CALC_ITEMS.length; vi++){
           txt(calcPct(rec[CALC_ITEMS[vi].k], base) || "—", (xs[vi+1] + xs[vi+2]) / 2, y + ROW_H / 2 + 0.5, "center", f("400", 12), ink, cw[vi+1] - 4);
@@ -5134,11 +5134,11 @@ function calcStoreAll(){
   try { var o = JSON.parse(localStorage.getItem(K(CALC_KEY_BASE)) || "{}"); return (o && typeof o === "object") ? o : {}; }
   catch(e){ return {}; }
 }
-function calcStoreSet(d, soak, sb, alarm, outv){
+function calcStoreSet(d, soak, sb, alarm, outv, base){
   var all = calcStoreAll();
   if (!d) return;
   function nz(v){ return (v === "" || v === null || v === undefined) ? "" : Number(v); }
-  var o = { soak: nz(soak), sb: nz(sb), alarm: nz(alarm), out: nz(outv), at: Date.now() };
+  var o = { soak: nz(soak), sb: nz(sb), alarm: nz(alarm), out: nz(outv), base: nz(base), at: Date.now() };
   var empty = (o.soak === "" && o.sb === "" && o.alarm === "" && o.out === "");
   if (empty) delete all[d];
   else all[d] = o;
@@ -5146,6 +5146,12 @@ function calcStoreSet(d, soak, sb, alarm, outv){
   calcDelSet(d, empty ? Date.now() : 0);
   try { renderCalcHist(); } catch(e){}
   try { cloudQueue(); } catch(e){}
+}
+/* 已提交记录的固化基数优先；旧记录无 base 时回退当日实时基数 */
+function baseOfRec(rec, d){
+  if (rec && Number(rec.base) > 0) return Number(rec.base);
+  var b = calcBaseOfDate(d);
+  return b === null ? 100 : b.v;
 }
 function calcDelMap(){
   try { var o = JSON.parse(localStorage.getItem(K(CALC_KEY_BASE + "_del")) || "{}"); return (o && typeof o === "object") ? o : {}; }
@@ -5253,7 +5259,7 @@ function calcSubmit(){
   var old = calcStoreAll()[d];
   if (old){
     __calcDupDate = d;
-    var b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
+    var base = baseOfRec(old, d);
     document.getElementById("calcDupMsg").textContent = d + " 已提交过：" +
       CALC_ITEMS.map(function(it){
         return it.sn + " " + (old[it.k] === "" || old[it.k] === undefined ? "—" : old[it.k]) +
@@ -5276,7 +5282,10 @@ function calcDupLoad(){
 function doCalcSubmit(d){
   if (!d) return;
   clearTimeout(calcSaveTimer);
-  calcStoreSet(d, calcValOf('calcSoak'), calcValOf('calcSb'), calcValOf('calcAlarm'), calcValOf('calcOut'));
+  var _b = calcBaseOfDate(d);
+  var _ovr = (_calcBaseOvr && _calcBaseOvr.date === d) ? _calcBaseOvr.v : null;
+  var _base = _ovr !== null ? _ovr : (_b === null ? 100 : _b.v);
+  calcStoreSet(d, calcValOf('calcSoak'), calcValOf('calcSb'), calcValOf('calcAlarm'), calcValOf('calcOut'), _base);
   /* 提交后清空填写区，已存的值在下方历史里查看 */
   ['calcSoak','calcSb','calcAlarm','calcOut'].forEach(function(id){
     var el = document.getElementById(id); if (el) el.value = "";
@@ -5316,11 +5325,11 @@ function calcSync(){
     bi.placeholder = (b === null) ? '当日无录入' : '—';
   }
   var tip = document.getElementById('calcTip');
-  if (tip && !d) tip.textContent = '日期必选：先选择日期，基数按该日 C 班录入的 Dev Engineering / Not scheduled 自动计算，也可手动修改；计算：填写数值 ÷ 基数 × 100。';
-  else if (tip && ovr) tip.textContent = '基数来自识图：' + calcNum(ovr.v) + '（100 − Dev Engineering − Not scheduled），可手动修改；计算：填写数值 ÷ 基数 × 100。';
+  if (tip && !d) tip.textContent = '日期必选：先选择日期，基数按该日 C 班录入的 Dev Engineering / Not scheduled 自动计算；提交后数值按当时基数固化，后续补录不影响。计算：填写数值 ÷ 基数 × 100。';
+  else if (tip && ovr) tip.textContent = '基数来自识图：' + calcNum(ovr.v) + '（100 − Dev Engineering − Not scheduled）；提交后数值按当时基数固化。计算：填写数值 ÷ 基数 × 100。';
   else if (tip) tip.textContent = (b === null)
-    ? ('该日期没有录入记录，基数按 100 计，可手动修改。日期：' + (d || '未选'))
-    : ('基数来源：' + d + ' 共 ' + b.n + ' 条（100 − ' + calcNum(b.e) + ' − ' + calcNum(b.s) + '），可手动修改　计算：填写数值 ÷ 基数 × 100。');
+    ? ('该日期没有录入记录，基数按 100 计。日期：' + (d || '未选'))
+    : ('基数来源：' + d + ' 共 ' + b.n + ' 条（100 − ' + calcNum(b.e) + ' − ' + calcNum(b.s) + '）　计算：填写数值 ÷ 基数 × 100。');
   calcRun();
 }
 function calcNum(v){
@@ -5506,12 +5515,7 @@ function calcApplyFromOcr(txt){
 function calcRun(){
   var d = ((document.getElementById('calcDate') || {}).value) || "";
   var b = calcBaseOfDate(d);
-  var ovr = (_calcBaseOvr && _calcBaseOvr.date === d) ? _calcBaseOvr.v : null;
-  var manual = Number(String((document.getElementById('calcBase') || {}).value || "").trim());
-  var base;
-  if (!isNaN(manual) && manual > 0) base = manual;
-  else if (ovr !== null) base = ovr;
-  else base = (b === null ? 100 : b.v);
+  var base = (_calcBaseOvr && _calcBaseOvr.date === d) ? _calcBaseOvr.v : (b === null ? 100 : b.v);
   var ok = base > 0;
   [['calcSoak','calcSoakPct'],['calcSb','calcSbPct'],['calcAlarm','calcAlarmPct'],['calcOut','calcOutPct']].forEach(function(pair){
     var i = document.getElementById(pair[0]), o = document.getElementById(pair[1]);
@@ -5571,7 +5575,7 @@ function renderCalcHist(){
   var rTxt = ds.length ? (fmtMD(ds[0]) + '–' + fmtMD(ds[ds.length-1])) : '';
   var sumHtml = '', inner = '<div class="empty">暂无记录，请到「计算」页填写</div>';
   if (ds.length) {
-    var d0 = dsDesc[0], r0 = all[d0] || {}, b0 = calcBaseOfDate(d0), base0 = b0 === null ? 100 : b0.v;
+    var d0 = dsDesc[0], r0 = all[d0] || {}, base0 = baseOfRec(r0, d0);
     sumHtml = '最近 ' + esc(fmtMD(d0)) + '　' + CALC_ITEMS.map(function(it){
       return it.sn + ' <b>' + (calcPct(r0[it.k], base0) || '—') + '</b>';
     }).join('　');
@@ -5581,7 +5585,7 @@ function renderCalcHist(){
     }).join('') + '<th>操作<i>&nbsp;</i></th></tr></thead>';
     var rows = ds.map(function(d){
       var rec = all[d] || {};
-      var b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
+      var base = baseOfRec(rec, d);
       return '<tr><td>' + esc(fmtMD(d)) + '</td>' + CALC_ITEMS.map(function(it){
         return '<td>' + (calcPct(rec[it.k], base) || '—') + '</td>';
       }).join('')
@@ -5610,7 +5614,7 @@ function buildValueTableHTML(){
   }).join('') + '</tr></thead><tbody>';
   ds.forEach(function(d){
     var rec = all[d] || {};
-    var b = calcBaseOfDate(d), base = b === null ? 100 : b.v;
+    var base = baseOfRec(rec, d);
     CALC_ITEMS.forEach(function(it){
       var p = calcPct(rec[it.k], base);
       if (p !== "") sums[it.k] += Number(p);
@@ -5717,8 +5721,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.32";
-var BUILD_TS = 1797593764013;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.33";
+var BUILD_TS = 1797594216617;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
