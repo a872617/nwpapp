@@ -74,6 +74,10 @@ main.content{padding:10px 14px}
 .fc-grid>label{display:flex;flex-direction:column;justify-content:flex-end}
 .fc-grid>label>span{display:block;margin-bottom:3px;white-space:nowrap}
 .fc-grid>label>span em{font-style:normal;font-weight:400;font-size:10px;color:#7C8DA6;margin-left:4px;letter-spacing:0}
+.fc-grid>label.base-lab>span{white-space:normal;line-height:1.3}
+.base-wrap{position:relative}
+.base-wrap input{padding-right:52px}
+.base-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:1px solid #D9E3F0;background:#F4F8FD;color:#13325C;font-size:11px;font-weight:600;border-radius:999px;padding:3px 9px;cursor:pointer}
 .ci{margin-top:9px}
 .ci-t{font-size:12.5px;font-weight:700;color:#12233d;margin-bottom:4px}
 .ci-t em{font-style:normal;font-weight:400;font-size:11.5px;color:#7C8DA6;margin-left:5px}
@@ -405,7 +409,7 @@ table.vmini td .cact.dl{color:#B23A48}
         <div class="fc-head"><span>数值折算</span><span style="display:flex;gap:6px"><button type="button" class="ocr-btn" onclick="ocrPickCalc()">识图填表<em class="exp-mini">实验性</em></button><button type="button" class="ocr-btn" onclick="calcBlank()">刷新</button></span></div>
         <div class="fc-grid" style="margin-top:0">
           <label>日期<input id="calcDate" type="date" onchange="calcBlank();calcDateToInput()"></label>
-          <label><span style="display:flex;justify-content:space-between;align-items:center;gap:6px">基数（100 − Dev Engineering − Not scheduled）<button type="button" class="ocr-btn" style="padding:3px 9px;font-size:11px" onclick="calcBaseClear()">清零</button></span><input id="calcBase" type="text" readonly placeholder="—"></label>
+          <label class="base-lab"><span>基数（100 − Dev Engineering − Not scheduled）</span><span class="base-wrap"><input id="calcBase" type="text" readonly placeholder="—"><button type="button" class="base-btn" onclick="calcBaseClear()">清零</button></span></label>
         </div>
         <div class="ci">
           <div class="ci-t">预热等待<em>Parts are soaking</em></div>
@@ -5715,8 +5719,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.28";
-var BUILD_TS = 1797592163257;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.29";
+var BUILD_TS = 1797592383006;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
