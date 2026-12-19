@@ -5191,6 +5191,19 @@ function calcBaseOfDate(d){
   return { v: 100 - e / rs.length - s / rs.length,
            e: e / rs.length, s: s / rs.length, n: rs.length };
 }
+/* 报表数值多为 0–100、两位小数；OCR 常丢小数点，返回候选便于小计反算消歧 */
+function ocrNumCands(raw){
+  var s = String(raw || "").trim();
+  if (!/^\d+$/.test(s)){ var v = Number(s); return isFinite(v) ? [Math.round(v * 100) / 100] : []; }
+  var n = Number(s), L = s.length, c = [];
+  function push(x){ x = Math.round(x * 100) / 100; if (x >= 0 && x <= 100 && c.indexOf(x) < 0) c.push(x); }
+  if (L === 1) push(n);
+  else if (L === 2){ push(n / 10); push(n); }
+  else if (L === 3){ push(n / 100); push(n / 10); }
+  else if (L === 4){ push(n / 100); }
+  else push(n);
+  return c;
+}
 function calcPct(v, base){
   if (v === "" || v === null || v === undefined) return "";
   if (!(base > 0)) return "";
@@ -5358,19 +5371,13 @@ function calcParseVals(text){
     if (/\bsub\s*total\b/i.test(ln)) sc -= 5;
     return sc;
   }
-  function fixNum(raw){
-    /* “035” / “061” 是丢了小数点的 0.35 / 0.61 */
-    var t = String(raw).replace(/^0(\d{2})$/, "0.$1");
-    var v = Number(t);
-    return isFinite(v) ? v : null;
-  }
   function numOf(ln){
     var t = String(ln || "").replace(/[，,]/g, ".").replace(/(\d)\s*[:：]\s*(\d)/g, "$1.$2");
     var m = t.match(/\d+(?:\.\d+)?/g);
     if (!m) return null;
-    var v = fixNum(m[m.length - 1]);
-    if (v === null) return null;
-    return Math.abs(v) < 1000 ? Math.round(v * 100) / 100 : v;   /* 0.881 → 0.88 */
+    var c = ocrNumCands(m[m.length - 1]);
+    if (!c.length) return null;
+    return Math.abs(c[0]) < 1000 ? c[0] : c[0];
   }
   for (var k = 0; k < KEYS.length; k++){
     var key = KEYS[k][0], regs = KEYS[k][1], skip = KEYS[k][2];
@@ -5412,18 +5419,13 @@ function calcSubtotalFix(lines, out){
     ["alarm", [/alarm\s*recovery/i, /alarm/i], null],
     ["out",   [/output\s*full|tray\s*need/i, /output|tray/i], null]
   ];
-  function fixNum(raw){
-    var t = String(raw).replace(/^0(\d{2})$/, "0.$1");
-    var v = Number(t);
-    return isFinite(v) ? v : null;
-  }
   function numOf(ln){
     var t = String(ln || "").replace(/[，,]/g, ".").replace(/(\d)\s*[:：]\s*(\d)/g, "$1.$2");
     var m = t.match(/\d+(?:\.\d+)?/g);
     if (!m) return null;
-    var v = fixNum(m[m.length - 1]);
-    if (v === null) return null;
-    return Math.abs(v) < 1000 ? Math.round(v * 100) / 100 : v;   /* 0.881 → 0.88 */
+    var c = ocrNumCands(m[m.length - 1]);
+    if (!c.length) return null;
+    return c[0];
   }
   function keyOf(ln){
     for (var k = 0; k < KEYS.length; k++){
@@ -5433,17 +5435,22 @@ function calcSubtotalFix(lines, out){
     }
     return null;
   }
+  function rawNum(ln){
+    var t = String(ln || "").replace(/[，,]/g, ".").replace(/(\d)\s*[:：]\s*(\d)/g, "$1.$2");
+    var m = t.match(/\d+(?:\.\d+)?/g);
+    return m ? m[m.length - 1] : null;
+  }
   var groups = [], cur = [];
   for (var i = 0; i < lines.length; i++){
     var ln = lines[i];
     if (/sub\s*total|小计/i.test(ln)){
-      var sv = numOf(ln);
-      if (sv !== null) groups.push({ items: cur.slice(), sub: sv });
+      var sc = ocrNumCands(rawNum(ln));
+      if (sc.length) groups.push({ items: cur.slice(), subCands: sc });
       cur = [];
       continue;
     }
-    var v = numOf(ln);
-    if (v !== null) cur.push({ ln: ln, v: v });
+    var cc = ocrNumCands(rawNum(ln));
+    if (cc.length) cur.push({ ln: ln, v: cc[0], cands: cc });
   }
   groups.forEach(function(g){
     if (!g.items.length) return;
@@ -5452,22 +5459,30 @@ function calcSubtotalFix(lines, out){
       var kk = keyOf(it.ln);
       if (kk) hit.push({ k: kk, it: it });
     });
-    if (hit.length !== 1) return;
-    var sum = g.items.reduce(function(a, b){ return a + b.v; }, 0);
-    /* 小计也可能丢小数点（126 = 1.26） */
-    var cands = [g.sub, g.sub / 10, g.sub / 100], sub = null, best = 1e9;
-    for (var c = 0; c < cands.length; c++){
-      var d = Math.abs(cands[c] - sum);
-      if (d < best){ best = d; sub = cands[c]; }
-    }
-    if (sub === null || Math.abs(sub - sum) > 1.2) return;
-    var now = sub - (sum - hit[0].it.v);
-    now = Math.round(now * 100) / 100;
-    var old = hit[0].it.v;
-    if (now < 0 || now > 100) return;
-    if (Math.abs(now - old) > 1) return;
-    if (Math.abs(sub - sum) < 0.005) return;      /* 本来就对，不折腾 */
-    out[hit[0].k] = now;
+    if (!hit.length) return;
+    var targets = hit.map(function(h){ return h.it; });
+    var other = g.items.reduce(function(a, b){ return a + (targets.indexOf(b) < 0 ? b.v : 0); }, 0);
+    /* 各目标项候选笛卡尔组合，找使组内和最接近小计的一组 */
+    var combos = [[]];
+    targets.forEach(function(t){
+      var next = [];
+      combos.forEach(function(c){ t.cands.forEach(function(cd){ next.push(c.concat(cd)); }); });
+      combos = next;
+    });
+    var bestCombo = null, bestErr = 1e9;
+    combos.forEach(function(combo){
+      var sum = other + combo.reduce(function(a, x){ return a + x; }, 0);
+      g.subCands.forEach(function(sub){
+        var err = Math.abs(sub - sum);
+        if (err < bestErr){ bestErr = err; bestCombo = combo; }
+      });
+    });
+    if (bestCombo === null || bestErr > 1.2) return;
+    hit.forEach(function(h, i){
+      var v = bestCombo[i];
+      if (v < 0 || v > 100) return;
+      if (Math.abs(v - h.it.v) >= 0.005) out[h.k] = v;
+    });
   });
 }
 function ny(ln){ return !/soaking|soak|standby|alarm|output|tray|engineering/i.test(ln); }
@@ -5724,8 +5739,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.34";
-var BUILD_TS = 1797660006163;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.35";
+var BUILD_TS = 1797660637747;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
