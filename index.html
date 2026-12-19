@@ -1239,6 +1239,7 @@ function askRemarkOver(len){
 /* ===== 识图填表：选图 → 旋转/截取 → 识别 ===== */
 var _ocrImg = null, _ocrRot = 0, _ocrSrc = null, _ocrRect = { x: 8, y: 8, w: 84, h: 84 };
 var _ocrTarget = "input";
+var _ocrCrossWarn = {};   /* 双引擎两版识别偏差超阈值的项，供复核提示 */
 function ocrPick(target){
   _ocrTarget = (target === "calc") ? "calc" : "input";
   if (!guardDefaultAcc()) return;
@@ -1578,9 +1579,11 @@ function ocrFinish(txt){
     if (v.alarm !== undefined) got.push("Alarm " + v.alarm);
     if (v.out !== undefined) got.push("Output " + v.out);
     var nLine = txt.split(/\n+/).filter(function(x){ return x.trim().length > 0; }).length;
+    var warnKeys = Object.keys(_ocrCrossWarn);
+    var warn = warnKeys.length ? "　⚠ 两版不一致：" + warnKeys.map(function(k){ return _ocrCrossWarn[k]; }).join("，") + "，请重点核对" : "";
     var tip = (nLine < 6 && got.length < 3) ? "　图片太小或太糊，建议直接拍照（别用截图），或把数值列框小一点" : "";
-    ocrStatus(got.length ? ("识别到：" + got.join(" ｜ ") + "，核对无误点“填入计算页”" + tip)
-      : ("没认出数值" + (tip || "，可点“放大”或重框数值列后再识别")));
+    ocrStatus(got.length ? ("识别到：" + got.join(" ｜ ") + "，核对无误点“填入计算页”" + tip + warn)
+      : ("没认出数值" + (tip || "，可点“放大”或重框数值列后再识别") + warn));
     return;
   }
   var p = parseOcrRow(txt);
@@ -1722,10 +1725,16 @@ function ocrRun(){
     ocrStatus("正在识别…（原图复核）");
     run(colUrl, function(t2){
       var v2 = calcParseVals(t2);
+      _ocrCrossWarn = {};
       var add = [];
       [["dev", "Dev Engineering"], ["soak", "Parts are Soaking"], ["sb", "Standby"],
        ["non", "Non scheduled"], ["alarm", "Alarm Recovery"], ["out", "Output Full / Tray Needed"]].forEach(function(pp){
-        if (v1[pp[0]] === undefined && v2[pp[0]] !== undefined) add.push(pp[1] + " " + v2[pp[0]]);
+        var a = v1[pp[0]], b = v2[pp[0]];
+        if (a !== undefined && b !== undefined){
+          var diff = Math.abs(a - b), rel = diff / Math.max(a, b, 1e-6);
+          if (diff > 0.3 && rel > 0.25) _ocrCrossWarn[pp[0]] = pp[1] + "（两版 " + a + " / " + b + "）";
+        }
+        if (a === undefined && b !== undefined) add.push(pp[1] + " " + b);
       });
       ocrFinish(add.length ? (t1 + "\n" + add.join("\n")) : t1);
     }, function(){ ocrFinish(t1); });
@@ -1889,12 +1898,25 @@ function addRecord(forceCover){
   var remark = (document.getElementById("remark").value || "").trim();
   if (!date) { alert("请选择日期"); return; }
   if (!m) { alert("请选择机台"); return; }
+  if (real < 0 || piece < 0) { alert("实作 / 结料不能为负"); return; }
+  if (eng < 0 || standby < 0) { alert("工程师借用 / 停机不能为负"); return; }
+  if (eng > 100 || standby > 100) { alert("工程师借用 / 停机不能超过 100%"); return; }
   if (remark.length > 35 && !window.__rmForce) {
     askRemarkOver(remark.length);
     return;
   }
   window.__rmForce = false;
+  window.__shiftForce = false;
   var arr = load();
+  if (editingId === null && !window.__shiftForce){
+    var otherShift = arr.find(function(r){
+      return String(r.date) === String(date) && ((r.daynight || "") !== daynight || (r.shift || "") !== shift);
+    });
+    if (otherShift){
+      if (!confirm("该日期已有 " + (otherShift.daynight || "") + " " + (otherShift.shift || "") + " 班记录，当前填 " + daynight + " " + shift + " 班。确认班次无误？")) return;
+      window.__shiftForce = true;
+    }
+  }
   var mname = (window.__mkSel === "manual") ? (window.__mkManualName || "") : mkNameOfVal(m);
   if (editingId !== null) {
     var idx = arr.findIndex(function(x){ return String(x.id) === String(editingId); });
@@ -2484,6 +2506,20 @@ function offTitle(){
   var t = offTitleRaw();
   return t.indexOf("区域") === 0 ? t : ("区域：" + t);
 }
+/* 数值表范围标题：按范围内录入记录的实际标题聚合，与官方报表口径一致 */
+function calcTitlesOfDates(ds){
+  var arr = load() || [], set = {};
+  ds.forEach(function(d){
+    arr.forEach(function(r){ if (String(r.date || "") === String(d || "")) set[recTitleRaw(r)] = 1; });
+  });
+  return Object.keys(set);
+}
+function calcRangeTitle(ds){
+  var ts = calcTitlesOfDates(ds);
+  if (!ts.length) return offTitle();
+  if (ts.length === 1) return recTitle({ title: ts[0] });
+  return "区域：混合（" + ts.join(" / ") + "）";
+}
 /* 每条记录独立保存提交时的标题；旧记录无 title 字段回退默认标题 */
 function formTitleRaw(){
   var el = document.getElementById("repTitle");
@@ -2939,7 +2975,7 @@ function generateValueImage(){
       var y = 18;
       /* 标题条：官方版表头 */
       ctx.fillStyle = pal.titleBg; ctx.fillRect(MARGIN, y, TW, TITLE_H);
-      txt(offTitle(), MARGIN + TW / 2, y + TITLE_H / 2 + 0.5, "center", f("700", 15), navy, TW - 16);
+      txt(calcRangeTitle(ds), MARGIN + TW / 2, y + TITLE_H / 2 + 0.5, "center", f("700", 15), navy, TW - 16);
       y += TITLE_H;
 
       /* 表头 */
@@ -2989,7 +3025,7 @@ function generateValueImage(){
       hl(MARGIN, MARGIN + TW, y, grid, 1.5 / dpr);
       /* 标题条压在网格之上（整体通栏，不切竖线） */
       ctx.fillStyle = pal.titleBg; ctx.fillRect(MARGIN, 18, TW, TITLE_H);
-      txt(offTitle(), MARGIN + TW / 2, 18 + TITLE_H / 2 + 0.5, "center", f("700", 15), navy, TW - 16);
+      txt(calcRangeTitle(ds), MARGIN + TW / 2, 18 + TITLE_H / 2 + 0.5, "center", f("700", 15), navy, TW - 16);
       vl(MARGIN, 18, 18 + TITLE_H, grid);
       vl(MARGIN + TW, 18, 18 + TITLE_H, grid);
       hl(MARGIN, MARGIN + TW, 18, grid, 1.5 / dpr);
@@ -5625,7 +5661,7 @@ function buildValueTableHTML(){
   if (!calcDatesDesc().length) return '<div class="empty">暂无数值，请到「计算」页填写</div>';
   if (!ds.length) return '<div class="empty">所选日期范围内没有数值</div>';
   var sums = {}; CALC_ITEMS.forEach(function(it){ sums[it.k] = 0; });
-  var h = '<div class="vtitle">' + esc(offTitle()) + '</div>';
+  var h = '<div class="vtitle">' + esc(calcRangeTitle(ds)) + '</div>';
   h += '<div class="vmeta">共 ' + ds.length + ' 天　' + ds[0] + ' – ' + ds[ds.length-1] + '</div>';
   h += '<table class="vtab"><thead><tr><th>日期</th>' + CALC_ITEMS.map(function(it){
     return '<th>' + it.cn + '<br><i>' + it.en + '</i></th>';
@@ -5739,8 +5775,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.35";
-var BUILD_TS = 1797660637747;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.36";
+var BUILD_TS = 1797690034403;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
