@@ -1574,6 +1574,7 @@ function ocrFinish(txt){
     if (v.dev !== undefined) got.push("Dev Engineering " + v.dev);
     if (v.soak !== undefined) got.push("Soaking " + v.soak);
     if (v.sb !== undefined) got.push("Standby " + v.sb);
+    if (v.non !== undefined) got.push("Non scheduled " + v.non);
     if (v.alarm !== undefined) got.push("Alarm " + v.alarm);
     if (v.out !== undefined) got.push("Output " + v.out);
     var nLine = txt.split(/\n+/).filter(function(x){ return x.trim().length > 0; }).length;
@@ -1723,7 +1724,7 @@ function ocrRun(){
       var v2 = calcParseVals(t2);
       var add = [];
       [["dev", "Dev Engineering"], ["soak", "Parts are Soaking"], ["sb", "Standby"],
-       ["alarm", "Alarm Recovery"], ["out", "Output Full / Tray Needed"]].forEach(function(pp){
+       ["non", "Non scheduled"], ["alarm", "Alarm Recovery"], ["out", "Output Full / Tray Needed"]].forEach(function(pp){
         if (v1[pp[0]] === undefined && v2[pp[0]] !== undefined) add.push(pp[1] + " " + v2[pp[0]]);
       });
       ocrFinish(add.length ? (t1 + "\n" + add.join("\n")) : t1);
@@ -1848,13 +1849,13 @@ function ocrApply(){
   /* 录入页也认 Dev Engineering / Standby 两项，两项都有就自动提交 */
   var cv = cv0;
   if (cv.dev !== undefined) document.getElementById("eng").value = cv.dev;
-  if (cv.sb !== undefined) document.getElementById("standby").value = cv.sb;
+  if (cv.non !== undefined) document.getElementById("standby").value = cv.non;
   ocrClose();
   switchTab("input");
-  var autoOk = (cv.dev !== undefined && cv.sb !== undefined);
+  var autoOk = (cv.dev !== undefined && cv.non !== undefined);
   var hasKey = !!(document.getElementById("date").value && (document.getElementById("machine").value || "").trim());
   if (autoOk && hasKey){
-    toast("识别到 Dev Engineering " + cv.dev + "、Not scheduled " + cv.sb + "，正在自动提交");
+    toast("识别到 Dev Engineering " + cv.dev + "、Not scheduled " + cv.non + "，正在自动提交");
     setTimeout(function(){ window.__rmForce = true; addRecord(true); }, 420);
     return;
   }
@@ -5345,7 +5346,8 @@ function calcParseVals(text){
   var KEYS = [
     ["dev",   [/dev\s*engineering/i, /^\W*engineering\b/i], /issue|standby/i],
     ["soak",  [/soaking/i, /soak/i], null],
-    ["sb",    [/standby|not\s*scheduled|unscheduled\b/i], /to\s+standby/i],
+    ["sb",    [/standby/i], /to\s+standby/i],
+    ["non",   [/non\s*scheduled|not\s*scheduled|unscheduled\s*down|unscheduled\b/i], /to\s+standby/i],
     ["alarm", [/alarm\s*recovery/i, /alarm/i], null],
     ["out",   [/output\s*full|tray\s*need/i, /output|tray/i], null]
   ];
@@ -5405,7 +5407,8 @@ function calcSubtotalFix(lines, out){
   var KEYS = [
     ["dev",   [/dev\s*engineering/i, /^\W*engineering\b/i], /issue|standby/i],
     ["soak",  [/soaking/i, /soak/i], null],
-    ["sb",    [/standby|not\s*scheduled|unscheduled\b/i], /to\s+standby/i],
+    ["sb",    [/standby/i], /to\s+standby/i],
+    ["non",   [/non\s*scheduled|not\s*scheduled|unscheduled\s*down|unscheduled\b/i], /to\s+standby/i],
     ["alarm", [/alarm\s*recovery/i, /alarm/i], null],
     ["out",   [/output\s*full|tray\s*need/i, /output|tray/i], null]
   ];
@@ -5494,13 +5497,13 @@ function calcApplyFromOcr(txt){
     e0 = document.getElementById("eng"); if (e0) e0.value = v.dev;
     got.push("录入 Dev Eng " + v.dev);
   }
-  if (v.sb !== undefined){
-    var n0 = document.getElementById("standby"); if (n0) n0.value = v.sb;
-    got.push("录入 Not scheduled " + v.sb);
+  if (v.non !== undefined){
+    var n0 = document.getElementById("standby"); if (n0) n0.value = v.non;
+    got.push("录入 Not scheduled " + v.non);
   }
-  /* 识别到基数项就算基数 = 100 − Dev Engineering − Standby */
-  if (v.dev !== undefined || v.sb !== undefined){
-    var e = Number(v.dev) || 0, n = Number(v.sb) || 0, base = 100 - e - n;
+  /* 识别到基数项就算基数 = 100 − Dev Engineering − Not scheduled */
+  if (v.dev !== undefined || v.non !== undefined){
+    var e = Number(v.dev) || 0, n = Number(v.non) || 0, base = 100 - e - n;
     var d = (document.getElementById("calcDate") || {}).value || "";
     if (base > 0){
       _calcBaseOvr = { date: d, v: base };
@@ -5721,8 +5724,8 @@ window.__WEB_MODE = !window.Android;
 })();
 
 /* ===== 版本更新检查 ===== */
-var CUR_VER = "6.33";
-var BUILD_TS = 1797594216617;   /* 页面时间签：更新时只比这个，版本号只作显示 */
+var CUR_VER = "6.34";
+var BUILD_TS = 1797660006163;   /* 页面时间签：更新时只比这个，版本号只作显示 */
 var UPDATE_PAGE = "https://share.feijipan.com/s/5CfnoyLP";
 var updSilent = true;
 
